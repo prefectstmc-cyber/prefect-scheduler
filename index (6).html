@@ -1,0 +1,2935 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prefect 團隊 Special Duty 自動排班系統</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f3ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Microsoft JhengHei', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', 'Microsoft JhengHei', sans-serif; background-color: #eef2f6; }
+        .tab-active { background-color: #4f46e5; color: #ffffff; }
+        .tab-inactive { background-color: #e0e7ff; color: #3730a3; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col justify-between">
+
+    <div>
+        <header class="bg-indigo-900 text-white shadow-md">
+            <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-indigo-600 p-2.5 rounded-xl shadow-inner">
+                        <i class="fa-solid fa-calendar-check text-2xl text-amber-300"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold tracking-wide">Prefect 團隊 Special Duty 自動排班系統</h1>
+                        <p class="text-xs text-indigo-200">智能公平輪值編排 • 精確時間防衝突 • XY軸預覽與AI對話修復 • 全自動即時儲存</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i> 全自動即時儲存中
+                    </span>
+                    <div class="flex items-center gap-1 bg-indigo-950/60 p-1.5 rounded-xl border border-indigo-700/50">
+                        <button id="btn-roster-1day" onclick="setRosterMode(1)" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow">1-Day</button>
+                        <button id="btn-roster-2day" onclick="setRosterMode(2)" class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-indigo-300 hover:text-white">2-Day</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-[1600px] mx-auto px-4 py-6">
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
+                <button onclick="switchTab(1)" id="nav-tab-1" class="tab-active py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+                    <i class="fa-solid fa-users-gear"></i> 1. 名單與不可當值
+                </button>
+                <button onclick="switchTab(2)" id="nav-tab-2" class="tab-inactive py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-indigo-100">
+                    <i class="fa-solid fa-table-cells"></i> 2. 時段與崗位需求矩陣
+                </button>
+                <button onclick="switchTab(3)" id="nav-tab-3" class="tab-inactive py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-indigo-100">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> 3. 自動排班與更表
+                </button>
+                <button onclick="switchTab(4)" id="nav-tab-4" class="tab-inactive py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-indigo-100">
+                    <i class="fa-solid fa-chart-pie"></i> 4. 公平度看板與匯出
+                </button>
+            </div>
+
+            <!-- Tab 1: Prefects and Unavailability -->
+            <div id="tab-content-1" class="space-y-6">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between md:items-center mb-4 pb-3 border-b border-slate-100 gap-2">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-indigo-600"></i>
+                            <h2 class="font-bold text-slate-800 text-base">全域公平與帶組分配設定</h2>
+                        </div>
+                        <span class="text-xs text-emerald-600 font-semibold"><i class="fa-solid fa-circle-check me-1"></i>全員平均分鐘數分配已強制啟用 (高年級不佔總工時優勢)</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-limit-slots" checked class="rounded text-indigo-600 focus:ring-indigo-500" onchange="toggleLimitInput('slots')">
+                                    連續當值 Slots 上限
+                                </label>
+                                <span id="badge-limit-slots" class="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded">啟用中</span>
+                            </div>
+                            <div class="flex items-center gap-2 mb-2">
+                                <input id="input-limit-slots" type="number" min="1" value="1" onchange="syncLimitValue('slots')" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors">
+                                <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">個時段</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">勾選時超過上限禁止連續排班（含首尾相接跨崗位）；有時間間隔則重新計算。</p>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-limit-consec-time" checked class="rounded text-indigo-600 focus:ring-indigo-500" onchange="toggleLimitInput('consec-time')">
+                                    連續當值時間上限
+                                </label>
+                                <span id="badge-limit-consec-time" class="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded">啟用中</span>
+                            </div>
+                            <div class="flex items-center gap-2 mb-2">
+                                <input id="input-limit-consec-time" type="number" min="1" value="60" onchange="syncLimitValue('consec-time')" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors">
+                                <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">分鐘</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-relaxed">僅計算無間隔首尾相接時段之連續分鐘數；有休息間隔即重新計算。</p>
+                        </div>
+
+                        <div class="bg-indigo-50/80 p-3.5 rounded-xl border border-indigo-200 flex flex-col justify-between">
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-xs font-bold text-indigo-900 flex items-center gap-1.5 cursor-pointer">
+                                    <input type="checkbox" id="chk-senior-junior" checked class="rounded text-indigo-600 focus:ring-indigo-500" onchange="syncSeniorJunior()">
+                                    高年級帶低年級優先機制
+                                </label>
+                                <span class="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">F.4/5 優先帶 F.2/3</span>
+                            </div>
+                            <p class="text-[11px] text-indigo-700 leading-relaxed">
+                                當崗位人數 ≥ 2 時優先指派中四五配中二三；若不足則順暢遞補，<strong>以全員總當值分鐘數均衡為核心</strong>。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-address-book text-indigo-600"></i>
+                                    <h3 class="font-bold text-slate-800 text-base">Prefect 人員名單</h3>
+                                    <span id="prefect-count-badge" class="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full font-bold">0 人</span>
+                                </div>
+                                <button onclick="openImportModal()" class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded-lg border border-indigo-200 font-semibold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-file-arrow-up"></i> 批量匯入
+                                </button>
+                            </div>
+
+                            <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 mb-4 grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                <input id="input-prefect-className" type="text" placeholder="班別 (例: 5A)" class="sm:col-span-3 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500">
+                                <input id="input-prefect-studentNo" type="number" placeholder="學號 (例: 12)" class="sm:col-span-3 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500">
+                                <input id="input-prefect-name" type="text" placeholder="姓名 (例: 陳一心)" class="sm:col-span-4 bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:border-indigo-500">
+                                <button onclick="addSinglePrefect()" class="sm:col-span-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg px-2 py-1.5 text-xs font-bold transition flex items-center justify-center gap-1">
+                                    <i class="fa-solid fa-plus"></i> 新增
+                                </button>
+                            </div>
+
+                            <div class="overflow-y-auto max-h-[380px] border border-slate-200 rounded-xl">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-slate-800 text-white sticky top-0 font-bold">
+                                        <tr>
+                                            <th class="py-2.5 px-3">班別</th>
+                                            <th class="py-2.5 px-2 text-center">學號</th>
+                                            <th class="py-2.5 px-3">姓名</th>
+                                            <th class="py-2.5 px-2 text-center">狀態</th>
+                                            <th class="py-2.5 px-3 text-right">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="prefect-tbody" class="divide-y divide-slate-100 bg-white">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex justify-between items-center text-xs text-slate-500 pt-3 border-t border-slate-100">
+                            <span>提示：點擊列表成員可設定個別請假時段</span>
+                            <button onclick="loadSamplePrefects()" class="text-indigo-600 hover:text-indigo-800 font-semibold underline">
+                                <i class="fa-solid fa-users-rectangle me-1"></i>載入示範名單
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-100">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-ban text-rose-500"></i>
+                                    <h3 class="font-bold text-slate-800 text-base">不可當值時段設定 (Unavailability)</h3>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="openUnavailBatchModal()" class="text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg border border-rose-200 font-semibold transition flex items-center gap-1">
+                                        <i class="fa-solid fa-file-circle-plus"></i> 批量不可當值輸入
+                                    </button>
+                                    <span id="selected-prefect-label" class="text-xs bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg border border-indigo-200 font-bold">請先於左側點選成員</span>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">目標日期 / Day</label>
+                                        <select id="unavail-day" onchange="updateUnavailSlotsDropdown()" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-indigo-500">
+                                            <option value="Day 1">Day 1</option>
+                                            <option value="Day 2" id="opt-unavail-day2" class="hidden">Day 2</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1">時段 (Time Slot)</label>
+                                        <select id="unavail-slot" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold focus:outline-none focus:border-indigo-500">
+                                        </select>
+                                    </div>
+                                    <div class="flex items-end">
+                                        <button onclick="addUnavailability()" class="w-full bg-rose-600 hover:bg-rose-700 text-white rounded-lg px-4 py-2 text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
+                                            <i class="fa-solid fa-user-slash"></i> 標記為不可當值
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-200 pt-3">
+                                    <h4 class="text-xs font-bold text-slate-700 mb-2">已記錄的不可當值清單 (該成員)：</h4>
+                                    <div id="unavail-list-container" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2 bg-white border border-slate-200 rounded-lg min-h-[60px]">
+                                        <span class="text-xs text-slate-400 italic">尚未設定任何不可當值時段</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 flex items-start gap-2">
+                            <i class="fa-solid fa-triangle-exclamation text-amber-500 text-sm mt-0.5"></i>
+                            <div>
+                                <span class="font-bold">排班引擎硬限制與漸進放寬機制：</span>
+                                「不可當值時段」與「同一天重疊時間不可同時在兩個崗位」為絕對硬限制（永不放寬）。若缺額，引擎先放寬連續 Slots / 連續分鐘上限，再放寬相鄰跨崗位，並優先由總分鐘數最少、放寬次數最少者補位。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Matrix Configuration -->
+            <div id="tab-content-2" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 pb-3 border-b border-slate-100 gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold">
+                                <i class="fa-solid fa-table-cells"></i>
+                            </div>
+                            <div>
+                                <h2 class="font-bold text-slate-800 text-base">時段與崗位需求矩陣 (Matrix Configuration)</h2>
+                                <p class="text-xs text-slate-500">Y軸為時間段，X軸為崗位名稱。數字代表該時段該崗位所需的人數。</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2 flex-wrap gap-y-2">
+                            <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 mr-2">
+                                <button id="btn-matrix-day1" onclick="switchMatrixDay('Day 1')" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-sm transition">Day 1 矩陣</button>
+                                <button id="btn-matrix-day2" onclick="switchMatrixDay('Day 2')" class="px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition hidden">Day 2 矩陣</button>
+                            </div>
+                            <button onclick="openBatchImportModal()" class="px-3 py-1.5 bg-purple-600 text-white hover:bg-purple-700 rounded-lg text-xs font-medium transition-all shadow-sm flex items-center gap-1">
+                                <i class="fas fa-file-import"></i> 批次匯入
+                            </button>
+                            <button id="btn-copy-day1-day2" onclick="copyDay1ToDay2Matrix()" class="px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-xs font-medium transition-all shadow-sm flex items-center gap-1">
+                                <i class="fas fa-copy"></i> 複製 Day 1 至 Day 2
+                            </button>
+                            <button onclick="addMatrixSlot()" class="px-3 py-1.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-xs font-medium transition-all shadow-sm flex items-center gap-1">
+                                <i class="fas fa-plus"></i> 新增時段 (Y軸)
+                            </button>
+                            <button onclick="addMatrixPost()" class="px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg text-xs font-medium transition-all shadow-sm flex items-center gap-1">
+                                <i class="fas fa-plus"></i> 新增崗位 (X軸)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white shadow-sm">
+                        <table class="w-full text-xs text-left border-collapse min-w-[650px]">
+                            <thead class="bg-indigo-900 text-white font-bold">
+                                <tr id="matrix-thead-row">
+                                </tr>
+                            </thead>
+                            <tbody id="matrix-tbody" class="divide-y divide-slate-100 bg-white">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: Auto-Schedule, XY Matrix Preview & Chatbox Assistant -->
+            <div id="tab-content-3" class="hidden space-y-6">
+                <!-- Top Action Header -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base">智能自動排班與互動修復工作台</h2>
+                        <p class="text-xs text-slate-500">生成更表後，可即時透過 XY 軸矩陣預覽整體配置，並使用右側 Chatbox 以自然語言調整人員調動。</p>
+                    </div>
+                    <button onclick="runAutoSchedule()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-600/20 transition flex items-center gap-2 shrink-0">
+                        <i class="fa-solid fa-play"></i> 執行智能自動排班
+                    </button>
+                </div>
+
+                <!-- XY Matrix Preview + Chatbox Split View -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Left: XY Matrix Preview (8 cols) -->
+                    <div class="lg:col-span-8 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex flex-wrap justify-between items-center mb-3 pb-2 border-b border-slate-100 gap-2">
+                                <div class="flex items-center gap-2">
+                                    <i class="fa-solid fa-table-columns text-indigo-600"></i>
+                                    <h3 class="font-bold text-slate-800 text-sm">XY 軸更表即時預覽</h3>
+                                    <button onclick="toggleXYExpand()" id="btn-xy-expand" class="ml-1 text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg border border-indigo-200 transition flex items-center gap-1" title="切換寬版全幅顯示">
+                                        <i class="fa-solid fa-up-right-and-down-left-from-center"></i> 放大檢視
+                                    </button>
+                                </div>
+                                <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-slate-200" id="xy-preview-day-tabs">
+                                    <button id="btn-xy-day1" onclick="switchXYPreviewDay('Day 1')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-indigo-700 shadow-sm transition">Day 1</button>
+                                    <button id="btn-xy-day2" onclick="switchXYPreviewDay('Day 2')" class="px-2.5 py-1 text-xs font-bold rounded-md text-slate-600 hover:text-slate-900 transition hidden">Day 2</button>
+                                </div>
+                            </div>
+                            <div id="xy-preview-container" class="overflow-auto border border-slate-200 rounded-xl max-h-[680px]">
+                                <div class="p-8 text-center text-xs text-slate-400 italic">尚未生成排班表，請點擊上方「執行智能自動排班」...</div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2 border-t border-slate-100 flex justify-between items-center text-[11px] text-slate-500">
+                            <span><span class="inline-block w-2 h-2 rounded-full bg-rose-500 mr-1"></span>紅框代表該格人力不足</span>
+                            <span>點擊任意格子可直接開啟微調指派</span>
+                        </div>
+                    </div>
+
+                    <!-- Right: Chatbox Repair Assistant (4 cols) -->
+                    <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col h-[760px] overflow-hidden">
+                        <div class="px-4 py-3 bg-indigo-900 text-white flex justify-between items-center">
+                            <div class="flex items-center gap-2">
+                                <div class="w-7 h-7 rounded-lg bg-indigo-600 flex items-center justify-center">
+                                    <i class="fa-solid fa-robot text-amber-300 text-xs"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-xs">更表修復 Chatbox 助手</h3>
+                                    <p class="text-[10px] text-indigo-200" id="chat-mode-badge">模式：本地智能指令引擎</p>
+                                </div>
+                            </div>
+                            <button onclick="toggleChatSettings()" class="text-xs bg-indigo-800 hover:bg-indigo-700 px-2.5 py-1 rounded-lg border border-indigo-600 transition flex items-center gap-1" title="設定 OpenRouter 免費 API Key 啟用進階自然語言修復">
+                                <i class="fa-solid fa-key text-amber-300"></i> API 設定
+                            </button>
+                        </div>
+
+                        <!-- Collapsible API Key Panel -->
+                        <div id="chat-api-settings" class="hidden bg-indigo-50 p-3 border-b border-indigo-200 text-xs space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="font-bold text-indigo-900">OpenRouter 免費 AI 模式 (動態抓取代號)</span>
+                                <button onclick="toggleChatSettings()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                            <p class="text-[11px] text-indigo-700 leading-relaxed">
+                                1. 前往 <a href="https://openrouter.ai/settings/privacy" target="_blank" class="underline font-bold text-indigo-900">Privacy 設定</a> 開啟「Enable free endpoints」。<br>
+                                2. 於 <a href="https://openrouter.ai/keys" target="_blank" class="underline font-bold text-indigo-900">Keys 頁面</a> 建立 <code class="bg-white px-1 rounded">sk-or-v1-</code> 金鑰貼上儲存。
+                            </p>
+                            <div class="flex gap-1.5">
+                                <input type="password" id="input-openrouter-api-key" placeholder="貼上 OpenRouter API Key (sk-or-v1-...)" class="flex-1 bg-white border border-indigo-300 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-indigo-600">
+                                <button onclick="saveChatApiKey()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-lg transition">儲存</button>
+                            </div>
+                        </div>
+
+                        <!-- Chat History Messages -->
+                        <div id="chat-messages" class="flex-1 p-3.5 overflow-y-auto space-y-3 bg-slate-50/70 text-xs">
+                            <div class="flex items-start gap-2">
+                                <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5 font-bold"><i class="fa-solid fa-robot text-[10px]"></i></div>
+                                <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 text-slate-700 shadow-sm space-y-1.5">
+                                    <p class="font-bold text-indigo-900">你好！我可以幫你用文字直接修改更表。</p>
+                                    <p class="text-[11px] text-slate-500">你可以這樣對我說：</p>
+                                    <ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">
+                                        <li>「把 Day 1 07:30 正門崗位的陳一心換成李小明」</li>
+                                        <li>「Day 1 12:30 禮堂崗位移除張美儀」</li>
+                                        <li>「Day 1 15:30 圖書館崗位加入黃詩涵」</li>
+                                        <li>「幫我重新平衡總工時差異」</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Prompt Chips -->
+                        <div class="px-3 py-1.5 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto">
+                            <button onclick="fillChatPrompt('幫我檢查目前更表有沒有缺人或工時不均')" class="whitespace-nowrap text-[10px] bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 px-2 py-1 rounded-md border border-slate-200 transition">🔍 診斷更表問題</button>
+                            <button onclick="fillChatPrompt('幫我重新平衡總工時差異')" class="whitespace-nowrap text-[10px] bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 px-2 py-1 rounded-md border border-slate-200 transition">⚖️ 自動平衡工時</button>
+                        </div>
+
+                        <!-- Chat Input Box -->
+                        <div class="p-3 bg-white border-t border-slate-200 flex gap-2">
+                            <input id="chat-input" type="text" onkeydown="if(event.key==='Enter') handleChatSubmit()" placeholder="輸入修改指令，例如：把 07:30 正門的陳一心換成李小明..." class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 focus:bg-white">
+                            <button onclick="handleChatSubmit()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1 shrink-0">
+                                <i class="fa-solid fa-paper-plane"></i> 發送
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Detailed List (Collapsible / Secondary View) -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-slate-600"></i>
+                            <h3 class="font-bold text-slate-800 text-sm">逐時段明細清單與人手微調</h3>
+                        </div>
+                        <button onclick="toggleDetailedList()" id="btn-toggle-detail-list" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1">
+                            <i class="fa-solid fa-chevron-up" id="icon-toggle-detail"></i> 收合明細清單
+                        </button>
+                    </div>
+                    <div id="detailed-schedule-wrapper" class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-800 text-white font-bold">
+                                <tr>
+                                    <th class="py-3 px-3">日期 / Day</th>
+                                    <th class="py-3 px-3">時段 (Y軸)</th>
+                                    <th class="py-3 px-3">各崗位指派成員 (X軸展開 - 支援人手微調)</th>
+                                    <th class="py-3 px-3 text-center">狀態 / 驗證</th>
+                                </tr>
+                            </thead>
+                            <tbody id="schedule-tbody" class="divide-y divide-slate-100">
+                                <tr>
+                                    <td class="py-4 px-3 text-slate-400 italic text-center" colspan="4">請點擊右上方「執行智能自動排班」按鈕...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 4: Fairness Dashboard & Export -->
+            <div id="tab-content-4" class="hidden space-y-6">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 pb-3 border-b border-slate-100 gap-3">
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base">公平度看板與多格式匯出 (Fairness Dashboard & Exports)</h2>
+                            <p class="text-xs text-slate-500">確保每位風紀的當值總分鐘數高度均衡，支援多格式矩陣匯出 (分日、X軸崗位、Y軸時間)，成員顯示為「5A 陳一心」格式。</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button id="btnExportMatrixCsv" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-file-csv text-sm"></i> 匯出 CSV 檔案
+                            </button>
+                            <button id="btnExportMatrixDocx" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-file-word text-sm"></i> 匯出 Word (.doc) 檔案
+                            </button>
+                            <button id="btnExportMatrixPdf" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-file-pdf text-sm"></i> 列印 / 另存 PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <span class="text-xs font-bold text-slate-500 block mb-1">總排班更次數</span>
+                            <span id="stat-total-shifts" class="text-2xl font-bold text-indigo-600">0</span>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <span class="text-xs font-bold text-slate-500 block mb-1">平均每人當值分鐘數</span>
+                            <span id="stat-avg-minutes" class="text-2xl font-bold text-emerald-600">0 分鐘</span>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <span class="text-xs font-bold text-slate-500 block mb-1">公平度標準差 (越低越均勻)</span>
+                            <span id="stat-std-dev" class="text-2xl font-bold text-amber-600">0.0</span>
+                        </div>
+                    </div>
+
+                    <h3 class="font-bold text-slate-800 text-sm mb-3">各成員當值分鐘數統計明細</h3>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-indigo-900 text-white font-bold">
+                                <tr>
+                                    <th class="py-2.5 px-3">姓名 (班別)</th>
+                                    <th class="py-2.5 px-3">級別</th>
+                                    <th class="py-2.5 px-3">總當值次數</th>
+                                    <th class="py-2.5 px-3">總當值分鐘數</th>
+                                    <th class="py-2.5 px-3">與平均差異</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fairness-tbody" class="divide-y divide-slate-100 bg-white">
+                                <tr>
+                                    <td class="py-4 px-3 text-slate-400 italic text-center" colspan="5">尚無資料，請先執行自動排班...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-all duration-300 transform opacity-0 translate-y-2 pointer-events-none z-50">
+        <div id="toast-icon" class="bg-emerald-500 rounded-full p-1"><i class="fa-solid fa-check text-white text-xs"></i></div>
+        <span id="toast-msg" class="text-sm font-semibold">通知訊息</span>
+    </div>
+
+    <!-- Modal: Batch Import Matrix -->
+    <div id="batchImportModal" class="fixed inset-0 bg-slate-900/50 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-file-import text-indigo-600"></i> 批次匯入矩陣資料</h3>
+                <button onclick="closeBatchImportModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-6 flex-1 overflow-y-auto">
+                <p class="text-sm text-slate-600 mb-3 leading-relaxed">請貼上包含格式或表格資料。若第一行為純文字，將自動覆寫崗位名稱。系統會自動擴充不足的行列。<br>格式範例 (可直接從 Excel 貼上)：</p>
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs font-mono text-slate-500 mb-4 whitespace-pre">時段 (Y軸), 正門崗位 (X軸), 禮堂崗位 (X軸), 圖書館崗位 (X軸)
+07:30-08:15, 2, 1, 1
+10:15-10:35, 1, 1, 0
+12:30-13:20, 2, 2, 1</div>
+                <textarea id="batchImportInput" rows="6" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 font-mono shadow-sm" placeholder="貼上資料..."></textarea>
+                <p class="text-xs text-amber-600 mt-3 flex items-center gap-1.5"><i class="fa-solid fa-circle-info"></i> 提示：系統會自動依據逗號、Tab 或分號進行數值解析。第一欄為時段，其餘為各崗位人數。</p>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button onclick="closeBatchImportModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+                <button onclick="processBatchImportMatrix()" class="px-5 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition flex items-center gap-1.5">
+                    確認匯入
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Prefect Batch Import -->
+    <div id="import-modal" class="fixed inset-0 bg-slate-900/50 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-file-arrow-up text-indigo-600"></i> 批量匯入 Prefect 名單</h3>
+                <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-6">
+                <p class="text-sm text-slate-600 mb-3">請貼上 CSV 或 Excel 複製的文字資料，每行一位成員。<br>格式：<span class="font-mono text-indigo-600 font-bold bg-indigo-50 px-1 rounded">班別,學號,姓名</span> (例如：5A,01,陳一心)</p>
+                <textarea id="import-textarea" rows="8" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500 font-mono shadow-sm" placeholder="例如:&#10;5A,01,陳一心&#10;4B,12,李小明"></textarea>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button onclick="closeImportModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+                <button onclick="processBatchImport()" class="px-5 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">匯入資料</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Unavailability Batch Import -->
+    <div id="unavail-batch-modal" class="fixed inset-0 bg-slate-900/50 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-rose-50/50">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-file-circle-plus text-rose-600"></i> 批量新增不可當值時段</h3>
+                <button onclick="closeUnavailBatchModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-6">
+                <p class="text-sm text-slate-600 mb-3">請貼上資料（支援逗號或 Excel Tab 分隔）：<br>
+                1. <span class="font-mono text-rose-600 font-bold bg-rose-50 px-1 rounded">班別,學號,Day 1,07:30-08:15</span><br>
+                2. <span class="font-mono text-rose-600 font-bold bg-rose-50 px-1 rounded">陳一心,Day 2,07:30-12:00</span><br>
+                3. <span class="font-mono text-rose-600 font-bold bg-rose-50 px-1 rounded">5A,01,07:30-08:15</span> (未寫 Day 將套用至目前排班模式所有 Day)</p>
+                <textarea id="unavail-batch-textarea" rows="8" class="w-full bg-white border border-slate-300 rounded-xl p-3 text-sm focus:outline-none focus:border-rose-500 font-mono shadow-sm" placeholder="例如:&#10;5A,01,Day 1,07:30-08:15&#10;陳一心,Day 2,07:30-12:00&#10;4B,12,08:00-09:00"></textarea>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button onclick="closeUnavailBatchModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+                <button onclick="processUnavailBatchImport()" class="px-5 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition">新增紀錄</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Tweak Assignment -->
+    <div id="tweak-modal" class="fixed inset-0 bg-slate-900/50 hidden flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-indigo-50/50">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-pen-to-square text-indigo-600"></i> 人手微調指派名單</h3>
+                <button onclick="closeTweakModal()" class="text-slate-400 hover:text-slate-600 transition"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5">
+                <div class="flex justify-between items-center mb-1">
+                    <p class="text-sm font-bold text-indigo-900" id="tweak-slot-info">Day X 時段 Y - 某崗位</p>
+                    <span id="tweak-count-indicator" class="text-xs font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">0 / 0 人</span>
+                </div>
+                <p class="text-xs text-slate-500 mb-2.5">系統會即時檢查重疊跨崗位、不可當值及連續當值規則。</p>
+                
+                <!-- 新增：人手破除限制開關 -->
+                <div class="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+                    <label for="chk-tweak-override" class="flex items-center gap-2 cursor-pointer text-xs font-bold text-amber-900 select-none">
+                        <input type="checkbox" id="chk-tweak-override" onchange="toggleTweakOverrideMode()" class="rounded text-amber-600 focus:ring-amber-500 w-4 h-4">
+                        <span><i class="fa-solid fa-unlock-keyhole text-amber-600 mr-1"></i>允許人手破除規則限制（強制指派）</span>
+                    </label>
+                    <span id="badge-tweak-override" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600 whitespace-nowrap">嚴格檢查中</span>
+                </div>
+
+                <div class="max-h-64 overflow-y-auto space-y-2 pr-2" id="tweak-checkboxes-container">
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
+                <button onclick="closeTweakModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-200 transition">取消</button>
+                <button onclick="saveTweakAssignment()" class="px-5 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">儲存微調</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let prefects = [];
+        let globalLimits = {
+            slots: { enabled: true, value: 1 },
+            consecTime: { enabled: true, value: 60 },
+            seniorJunior: { enabled: true }
+        };
+        let rosterModeDays = 1;
+        let selectedPrefectId = null;
+        let currentMatrixDay = 'Day 1';
+        let currentXYPreviewDay = 'Day 1';
+        const DEFAULT_OPENROUTER_API_KEY = '';
+        let openRouterApiKey = DEFAULT_OPENROUTER_API_KEY;
+        let pendingForceAction = null;
+
+        let matrixState = {
+            'Day 1': {
+                posts: ['正門崗位', '禮堂崗位', '圖書館崗位'],
+                slots: [
+                    { start: '07:30', end: '08:15' },
+                    { start: '10:15', end: '10:35' },
+                    { start: '12:30', end: '13:20' },
+                    { start: '15:30', end: '16:15' }
+                ],
+                grid: [[2, 1, 1], [1, 1, 0], [2, 2, 1], [1, 1, 1]]
+            },
+            'Day 2': {
+                posts: ['正門崗位', '禮堂崗位', '圖書館崗位'],
+                slots: [
+                    { start: '07:30', end: '08:15' },
+                    { start: '10:15', end: '10:35' },
+                    { start: '12:30', end: '13:20' },
+                    { start: '15:30', end: '16:15' }
+                ],
+                grid: [[2, 1, 1], [1, 1, 0], [2, 2, 1], [1, 1, 1]]
+            }
+        };
+        let lastScheduleResults = [];
+        let lastPrefectMinutes = {};
+        let relaxationUsageCounts = {};
+        let activeTweakIndex = null;
+
+        function parseTimeString(timeStr) {
+            if (!timeStr) return null;
+            const clean = String(timeStr).trim().replace(/\s+/g, '');
+            let match = clean.match(/(\d{1,2}):?(\d{2})?-(\d{1,2}):?(\d{2})?/);
+            let sH, sM, eH, eM;
+
+            if (!match) {
+                const compact = clean.match(/^(\d{4})-(\d{4})$/);
+                if (!compact) return null;
+                sH = parseInt(compact[1].substring(0, 2), 10);
+                sM = parseInt(compact[1].substring(2, 4), 10);
+                eH = parseInt(compact[2].substring(0, 2), 10);
+                eM = parseInt(compact[2].substring(2, 4), 10);
+            } else {
+                sH = parseInt(match[1], 10);
+                sM = match[2] ? parseInt(match[2], 10) : 0;
+                eH = parseInt(match[3], 10);
+                eM = match[4] ? parseInt(match[4], 10) : 0;
+            }
+
+            if (sH > 23 || sM > 59 || eH > 23 || eM > 59) return null;
+
+            const startMins = sH * 60 + sM;
+            let endMins = eH * 60 + eM;
+            if (endMins <= startMins) {
+                endMins += 1440;
+            }
+
+            const sHStr = String(sH).padStart(2, '0');
+            const sMStr = String(sM).padStart(2, '0');
+            const eHStr = String(eH).padStart(2, '0');
+            const eMStr = String(eM).padStart(2, '0');
+
+            return {
+                startMins: startMins,
+                endMins: endMins,
+                formatted: sHStr + ':' + sMStr + '-' + eHStr + ':' + eMStr
+            };
+        }
+
+        function isTimeOverlapping(startMins1, endMins1, startMins2, endMins2) {
+            return startMins1 < endMins2 && startMins2 < endMins1;
+        }
+
+        function isAdjacentOrOverlapping(startMins1, endMins1, startMins2, endMins2) {
+            return startMins1 <= endMins2 && startMins2 <= endMins1;
+        }
+
+        function calculateSlotMinutes(startStr, endStr) {
+            const norm = parseTimeString(startStr + '-' + endStr);
+            if (!norm) return 30;
+            return Math.max(1, norm.endMins - norm.startMins);
+        }
+
+        function escapeHtml(unsafe) {
+            if (unsafe == null) return '';
+            return String(unsafe)
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+
+        function parseDayNumber(dayStr) {
+            const m = String(dayStr || '').match(/(\d+)/);
+            return m ? parseInt(m[1], 10) : 999;
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            loadDataFromLocalStorage();
+            renderPrefectTable();
+            if (prefects.length > 0 && !selectedPrefectId) {
+                selectPrefect(prefects[0].id);
+            } else {
+                renderUnavailList();
+            }
+            renderMatrixUI();
+            if (Array.isArray(lastScheduleResults) && lastScheduleResults.length > 0) {
+                refreshAllScheduleViews();
+            }
+        });
+
+        function refreshAllScheduleViews() {
+            const validDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+            const filteredResults = lastScheduleResults.filter(function(r) {
+                return validDays.includes(r.day);
+            });
+            const mins = {};
+            const shifts = {};
+            prefects.forEach(function(p) { mins[p.id] = 0; shifts[p.id] = 0; });
+            filteredResults.forEach(function(r) {
+                (r.assigned || []).forEach(function(p) {
+                    if (mins[p.id] !== undefined) {
+                        mins[p.id] += (r.duration || 0);
+                        shifts[p.id] += 1;
+                    }
+                });
+            });
+            lastPrefectMinutes = mins;
+            renderXYPreviewTable();
+            renderScheduleTable(filteredResults);
+            renderFairnessDashboard(mins, shifts, filteredResults.length);
+        }
+
+        function loadDataFromLocalStorage() {
+            try {
+                const savedKey = localStorage.getItem('prefect_openrouter_api_key');
+                if (savedKey) {
+                    openRouterApiKey = savedKey;
+                    const keyInput = document.getElementById('input-openrouter-api-key');
+                    if (keyInput) keyInput.value = savedKey;
+                } else {
+                    openRouterApiKey = DEFAULT_OPENROUTER_API_KEY;
+                }
+                updateChatModeBadge();
+
+                const saved = localStorage.getItem('prefect_duty_system_data_v5');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.rosterModeDays) rosterModeDays = parsed.rosterModeDays;
+                    if (parsed.globalLimits) {
+                        globalLimits = {
+                            slots: Object.assign({ enabled: true, value: 1 }, parsed.globalLimits.slots || {}),
+                            consecTime: Object.assign({ enabled: true, value: 60 }, parsed.globalLimits.consecTime || {}),
+                            seniorJunior: Object.assign({ enabled: true }, parsed.globalLimits.seniorJunior || {})
+                        };
+                    }
+                    if (parsed.prefects && Array.isArray(parsed.prefects)) prefects = parsed.prefects;
+                    if (parsed.matrixState) matrixState = Object.assign({}, matrixState, parsed.matrixState);
+                    if (parsed.lastScheduleResults && Array.isArray(parsed.lastScheduleResults)) {
+                        lastScheduleResults = parsed.lastScheduleResults;
+                        window.lastScheduleResults = lastScheduleResults;
+                    }
+
+                    ['slots', 'consec-time'].forEach(function(type) {
+                        const limitKey = type === 'consec-time' ? 'consecTime' : type;
+                        const chk = document.getElementById('chk-limit-' + type);
+                        const input = document.getElementById('input-limit-' + type);
+                        const badge = document.getElementById('badge-limit-' + type);
+                        if (chk && globalLimits[limitKey]) {
+                            chk.checked = globalLimits[limitKey].enabled;
+                            if (input) input.disabled = !globalLimits[limitKey].enabled;
+                        }
+                        if (input && globalLimits[limitKey]) input.value = globalLimits[limitKey].value;
+                        if (badge && globalLimits[limitKey]) {
+                            badge.innerText = globalLimits[limitKey].enabled ? '啟用中' : '已停用';
+                            badge.className = globalLimits[limitKey].enabled ? 'text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded' : 'text-[10px] bg-slate-200 text-slate-600 font-bold px-2 py-0.5 rounded';
+                        }
+                    });
+
+                    const seniorChk = document.getElementById('chk-senior-junior');
+                    if (seniorChk && globalLimits.seniorJunior) seniorChk.checked = globalLimits.seniorJunior.enabled;
+
+                    setRosterMode(rosterModeDays, false);
+                }
+            } catch (e) {
+                console.error('Error restoring state from localStorage:', e);
+            }
+        }
+
+        function saveDataToLocalStorage() {
+            const dataToSave = {
+                rosterModeDays: rosterModeDays,
+                globalLimits: globalLimits,
+                prefects: prefects,
+                matrixState: matrixState,
+                lastScheduleResults: lastScheduleResults
+            };
+            localStorage.setItem('prefect_duty_system_data_v5', JSON.stringify(dataToSave));
+        }
+
+        function showToast(msg, isError) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+            if (!toast || !toastMsg) return;
+
+            toastMsg.innerText = msg;
+            if (isError) {
+                toastIcon.className = 'bg-rose-500 rounded-full p-1';
+                toastIcon.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-white text-xs"></i>';
+            } else {
+                toastIcon.className = 'bg-emerald-500 rounded-full p-1';
+                toastIcon.innerHTML = '<i class="fa-solid fa-check text-white text-xs"></i>';
+            }
+
+            toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+            setTimeout(function() {
+                toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+            }, 3500);
+        }
+
+        function switchTab(tabNum) {
+            for (let i = 1; i <= 4; i++) {
+                const navTab = document.getElementById('nav-tab-' + i);
+                const content = document.getElementById('tab-content-' + i);
+                if (!navTab || !content) continue;
+                if (i === tabNum) {
+                    navTab.className = "tab-active py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all";
+                    content.classList.remove('hidden');
+                } else {
+                    navTab.className = "tab-inactive py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-indigo-100";
+                    content.classList.add('hidden');
+                }
+            }
+            if (tabNum === 3) {
+                renderXYPreviewTable();
+            }
+        }
+
+        function setRosterMode(days, save) {
+            if (save === undefined) save = true;
+            rosterModeDays = days;
+            const btn1 = document.getElementById('btn-roster-1day');
+            const btn2 = document.getElementById('btn-roster-2day');
+            const day2MatrixBtn = document.getElementById('btn-matrix-day2');
+            const copyBtn = document.getElementById('btn-copy-day1-day2');
+            const unavailDaySelect = document.getElementById('unavail-day');
+            const optUnavailDay2 = document.getElementById('opt-unavail-day2');
+            const xyDay2Btn = document.getElementById('btn-xy-day2');
+
+            if (days === 1) {
+                if (btn1) btn1.className = "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow";
+                if (btn2) btn2.className = "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-indigo-300 hover:text-white";
+                if (day2MatrixBtn) day2MatrixBtn.classList.add('hidden');
+                if (copyBtn) copyBtn.classList.add('hidden');
+                if (optUnavailDay2) {
+                    optUnavailDay2.classList.add('hidden');
+                    optUnavailDay2.disabled = true;
+                }
+                if (unavailDaySelect) unavailDaySelect.value = 'Day 1';
+                if (xyDay2Btn) xyDay2Btn.classList.add('hidden');
+                switchMatrixDay('Day 1');
+                switchXYPreviewDay('Day 1');
+            } else {
+                if (btn2) btn2.className = "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow";
+                if (btn1) btn1.className = "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all text-indigo-300 hover:text-white";
+                if (day2MatrixBtn) day2MatrixBtn.classList.remove('hidden');
+                if (copyBtn) copyBtn.classList.remove('hidden');
+                if (optUnavailDay2) {
+                    optUnavailDay2.classList.remove('hidden');
+                    optUnavailDay2.disabled = false;
+                }
+                if (xyDay2Btn) xyDay2Btn.classList.remove('hidden');
+            }
+            updateUnavailSlotsDropdown();
+            renderMatrixUI();
+            if (lastScheduleResults.length > 0) {
+                refreshAllScheduleViews();
+            }
+            if (save) saveDataToLocalStorage();
+        }
+
+        function syncLimitValue(type) {
+            const input = document.getElementById('input-limit-' + type);
+            const limitKey = type === 'consec-time' ? 'consecTime' : type;
+            if (!input || !globalLimits[limitKey]) return;
+            const val = Math.max(1, parseInt(input.value, 10) || 1);
+            input.value = val;
+            globalLimits[limitKey].value = val;
+            saveDataToLocalStorage();
+        }
+
+        function syncSeniorJunior() {
+            const seniorChk = document.getElementById('chk-senior-junior');
+            if (seniorChk && globalLimits.seniorJunior) {
+                globalLimits.seniorJunior.enabled = seniorChk.checked;
+            }
+            saveDataToLocalStorage();
+        }
+
+        function toggleLimitInput(type) {
+            const chk = document.getElementById('chk-limit-' + type);
+            const input = document.getElementById('input-limit-' + type);
+            const badge = document.getElementById('badge-limit-' + type);
+
+            if (chk && input) {
+                const isChecked = chk.checked;
+                input.disabled = !isChecked;
+                const limitKey = type === 'consec-time' ? 'consecTime' : type;
+                if (globalLimits[limitKey]) {
+                    globalLimits[limitKey].enabled = isChecked;
+                    globalLimits[limitKey].value = Math.max(1, parseInt(input.value, 10) || 1);
+                    input.value = globalLimits[limitKey].value;
+                }
+                if (badge) {
+                    badge.innerText = isChecked ? '啟用中' : '已停用';
+                    badge.className = isChecked ? 'text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded' : 'text-[10px] bg-slate-200 text-slate-600 font-bold px-2 py-0.5 rounded';
+                }
+                saveDataToLocalStorage();
+            }
+        }
+
+        function renderPrefectTable() {
+            const tbody = document.getElementById('prefect-tbody');
+            const badge = document.getElementById('prefect-count-badge');
+            if (!tbody) return;
+
+            if (badge) badge.innerText = prefects.length + ' 人';
+
+            if (prefects.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="py-4 text-center text-slate-400 italic">尚無 Prefect 成員，請手動新增或載入示範名單</td></tr>';
+                return;
+            }
+
+            let html = '';
+            prefects.forEach(function(p) {
+                const isSelected = p.id === selectedPrefectId;
+                const rowBg = isSelected ? 'bg-indigo-50/80 border-l-4 border-indigo-600' : 'hover:bg-slate-50';
+                
+                let gradeBadgeColor = 'bg-slate-100 text-slate-700';
+                if (p.grade === 'F.5') gradeBadgeColor = 'bg-purple-100 text-purple-700 font-bold';
+                else if (p.grade === 'F.4') gradeBadgeColor = 'bg-indigo-100 text-indigo-700 font-bold';
+                else if (p.grade === 'F.3') gradeBadgeColor = 'bg-blue-100 text-blue-700';
+                else if (p.grade === 'F.2') gradeBadgeColor = 'bg-emerald-100 text-emerald-700';
+
+                html += '<tr class="cursor-pointer transition ' + rowBg + '" onclick="selectPrefect(\'' + escapeHtml(p.id) + '\')">' +
+                    '<td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[11px] ' + gradeBadgeColor + '">' + escapeHtml(p.className || 'F.3') + '</span></td>' +
+                    '<td class="py-2.5 px-2 text-center font-mono text-slate-600">' + escapeHtml(p.studentNo || '-') + '</td>' +
+                    '<td class="py-2.5 px-3 font-semibold text-slate-800"><i class="fa-solid fa-user text-xs text-indigo-500 me-1"></i>' + escapeHtml(p.name) + '</td>' +
+                    '<td class="py-2.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-700 font-semibold">正常</span></td>' +
+                    '<td class="py-2.5 px-3 text-right"><button onclick="event.stopPropagation(); deletePrefect(\'' + escapeHtml(p.id) + '\')" class="text-slate-400 hover:text-rose-600 p-1 transition" title="刪除成員"><i class="fa-solid fa-trash-can"></i></button></td>' +
+                    '</tr>';
+            });
+            tbody.innerHTML = html;
+        }
+
+        function deriveGradeFromClass(className) {
+            if (!className) return 'F.3';
+            const clean = className.trim().toUpperCase();
+            if (clean.startsWith('5') || clean.startsWith('F.5')) return 'F.5';
+            if (clean.startsWith('4') || clean.startsWith('F.4')) return 'F.4';
+            if (clean.startsWith('3') || clean.startsWith('F.3')) return 'F.3';
+            if (clean.startsWith('2') || clean.startsWith('F.2')) return 'F.2';
+            return 'F.3';
+        }
+
+        function addSinglePrefect() {
+            const classInput = document.getElementById('input-prefect-className');
+            const noInput = document.getElementById('input-prefect-studentNo');
+            const nameInput = document.getElementById('input-prefect-name');
+            if (!classInput || !noInput || !nameInput) return;
+
+            const className = classInput.value.trim();
+            const studentNo = noInput.value.trim();
+            const name = nameInput.value.trim();
+
+            if (!className || !studentNo || !name) {
+                showToast('請完整填寫 班別、學號 及 姓名！', true);
+                return;
+            }
+
+            const duplicate = prefects.some(function(p) {
+                return p.className.toLowerCase() === className.toLowerCase() &&
+                    String(p.studentNo) === String(studentNo);
+            });
+            if (duplicate) {
+                showToast('已存在同班別與學號成員 (' + className + ' #' + studentNo + ')！', true);
+                return;
+            }
+
+            const newPrefect = {
+                id: 'p_' + Date.now() + Math.random().toString(36).substr(2, 4),
+                className: className,
+                studentNo: studentNo,
+                name: name,
+                grade: deriveGradeFromClass(className),
+                unavail: []
+            };
+
+            prefects.push(newPrefect);
+            classInput.value = '';
+            noInput.value = '';
+            nameInput.value = '';
+            renderPrefectTable();
+            selectPrefect(newPrefect.id);
+            if (lastScheduleResults.length > 0) refreshAllScheduleViews();
+            saveDataToLocalStorage();
+            showToast('成功新增 Prefect: ' + className + ' (' + studentNo + ') ' + name);
+        }
+
+        function deletePrefect(id) {
+            prefects = prefects.filter(function(p) { return p.id !== id; });
+            if (selectedPrefectId === id) {
+                selectedPrefectId = prefects.length > 0 ? prefects[0].id : null;
+            }
+            if (Array.isArray(lastScheduleResults) && lastScheduleResults.length > 0) {
+                lastScheduleResults.forEach(function(r) {
+                    if (Array.isArray(r.assigned)) {
+                        r.assigned = r.assigned.filter(function(a) { return a.id !== id; });
+                    }
+                });
+                window.lastScheduleResults = lastScheduleResults;
+                refreshAllScheduleViews();
+            }
+            renderPrefectTable();
+            if (selectedPrefectId) {
+                selectPrefect(selectedPrefectId);
+            } else {
+                const label = document.getElementById('selected-prefect-label');
+                if (label) label.innerText = '請先於左側點選成員';
+                renderUnavailList();
+            }
+            saveDataToLocalStorage();
+            showToast('已刪除 Prefect 成員並同步更新排班表');
+        }
+
+        function clearStaleSchedule(reasonMsg) {
+            if (lastScheduleResults.length > 0) {
+                lastScheduleResults = [];
+                window.lastScheduleResults = [];
+                const tbody = document.getElementById('schedule-tbody');
+                if (tbody) {
+                    tbody.innerHTML = '<tr><td class="py-4 px-3 text-amber-600 font-semibold text-center" colspan="4">' + escapeHtml(reasonMsg) + '，請重新點擊「執行智能自動排班」。</td></tr>';
+                }
+                const xyContainer = document.getElementById('xy-preview-container');
+                if (xyContainer) {
+                    xyContainer.innerHTML = '<div class="p-8 text-center text-xs text-amber-600 font-semibold">' + escapeHtml(reasonMsg) + '，請重新執行自動排班。</div>';
+                }
+                renderFairnessDashboard({}, {}, 0);
+            }
+        }
+
+        function loadSamplePrefects() {
+            prefects = [
+                { id: 'p1', className: '5A', studentNo: '01', name: '陳一心', grade: 'F.5', unavail: [] },
+                { id: 'p2', className: '5B', studentNo: '14', name: '李小明', grade: 'F.5', unavail: [] },
+                { id: 'p3', className: '4A', studentNo: '08', name: '張美儀', grade: 'F.4', unavail: [] },
+                { id: 'p4', className: '4C', studentNo: '19', name: '王家俊', grade: 'F.4', unavail: [] },
+                { id: 'p5', className: '3A', studentNo: '11', name: '黃詩涵', grade: 'F.3', unavail: [] },
+                { id: 'p6', className: '3B', studentNo: '03', name: '林志豪', grade: 'F.3', unavail: [] },
+                { id: 'p7', className: '2A', studentNo: '22', name: '何思敏', grade: 'F.2', unavail: [] },
+                { id: 'p8', className: '2B', studentNo: '07', name: '周家豪', grade: 'F.2', unavail: [] },
+                { id: 'p9', className: '3C', studentNo: '15', name: '趙雅詩', grade: 'F.3', unavail: [] },
+                { id: 'p10', className: '2C', studentNo: '04', name: '孫偉倫', grade: 'F.2', unavail: [] }
+            ];
+            clearStaleSchedule('名單已重設為示範名單');
+            renderPrefectTable();
+            if (prefects.length > 0) selectPrefect(prefects[0].id);
+            saveDataToLocalStorage();
+            showToast('已成功載入示範 Prefect 名單！');
+        }
+
+        function selectPrefect(id) {
+            selectedPrefectId = id;
+            renderPrefectTable();
+            const p = prefects.find(function(item) { return item.id === id; });
+            const label = document.getElementById('selected-prefect-label');
+            if (p && label) {
+                label.innerHTML = '<i class="fa-solid fa-user-check me-1 text-indigo-600"></i> 當前設定對象：<span class="text-indigo-900 font-bold">' + escapeHtml(p.className) + ' (' + escapeHtml(p.studentNo) + ') ' + escapeHtml(p.name) + '</span>';
+            }
+            renderUnavailList();
+        }
+
+        function updateUnavailSlotsDropdown() {
+            const select = document.getElementById('unavail-slot');
+            const daySelect = document.getElementById('unavail-day');
+            if (!select || !daySelect) return;
+
+            const chosenDay = daySelect.value || 'Day 1';
+            const dayData = matrixState[chosenDay];
+
+            if (!dayData || !dayData.slots || dayData.slots.length === 0) {
+                select.innerHTML = '<option value="">(請先於矩陣設定新增該 Day 的時段)</option>';
+                select.disabled = true;
+                return;
+            }
+
+            select.disabled = false;
+            select.innerHTML = dayData.slots.map(function(s, idx) {
+                const norm = parseTimeString(s.start + '-' + s.end);
+                const formattedTime = norm ? norm.formatted : (s.start + '-' + s.end);
+                return '<option value="' + escapeHtml(formattedTime) + '">時段 ' + (idx + 1) + ' (' + escapeHtml(formattedTime) + ')</option>';
+            }).join('');
+        }
+
+        function addUnavailability() {
+            if (!selectedPrefectId) {
+                showToast('請先選擇一個成員！', true);
+                return;
+            }
+            const day = document.getElementById('unavail-day').value;
+            const slotSelect = document.getElementById('unavail-slot');
+            if (slotSelect.disabled || !slotSelect.value) {
+                showToast('請先於「矩陣設定」新增該 Day 的時段！', true);
+                return;
+            }
+            const rawSlot = slotSelect.value;
+            const norm = parseTimeString(rawSlot);
+            const timeStr = norm ? norm.formatted : rawSlot;
+
+            const p = prefects.find(function(item) { return item.id === selectedPrefectId; });
+            if (!p) return;
+
+            if (!p.unavail) p.unavail = [];
+            const key = day + '_' + timeStr;
+            if (!p.unavail.includes(key)) {
+                p.unavail.push(key);
+                saveDataToLocalStorage();
+                renderUnavailList();
+                showToast('已新增 ' + p.name + ' 的不可當值時段: ' + day + ' (' + timeStr + ')');
+            } else {
+                showToast('該不可當值時段已存在。');
+            }
+        }
+
+        function removeUnavailability(key) {
+            const p = prefects.find(function(item) { return item.id === selectedPrefectId; });
+            if (p && p.unavail) {
+                p.unavail = p.unavail.filter(function(k) { return k !== key; });
+                saveDataToLocalStorage();
+                renderUnavailList();
+                showToast('已解除不可當值標記');
+            }
+        }
+
+        function renderUnavailList() {
+            const container = document.getElementById('unavail-list-container');
+            if (!container) return;
+
+            const p = prefects.find(function(item) { return item.id === selectedPrefectId; });
+            if (!p || !p.unavail || p.unavail.length === 0) {
+                container.innerHTML = '<span class="text-xs text-slate-400 italic">尚未設定任何不可當值時段</span>';
+                return;
+            }
+
+            container.innerHTML = p.unavail.map(function(k) {
+                const parts = k.split('_');
+                return '<span class="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg text-xs font-semibold">' +
+                    '<i class="fa-solid fa-clock-slash text-rose-500"></i> ' + escapeHtml(parts[0]) + ' (' + escapeHtml(parts[1]) + ')' +
+                    '<button onclick="removeUnavailability(\'' + escapeHtml(k) + '\')" class="hover:text-rose-900 ml-1"><i class="fa-solid fa-xmark"></i></button>' +
+                    '</span>';
+            }).join('');
+        }
+
+        function renderMatrixUI() {
+            const theadRow = document.getElementById('matrix-thead-row');
+            const tbody = document.getElementById('matrix-tbody');
+            if (!theadRow || !tbody) return;
+
+            const current = matrixState[currentMatrixDay];
+            
+            let headHtml = '<th class="py-3 px-4 w-48">時間段 (Y軸)</th>';
+            current.posts.forEach(function(post, pIdx) {
+                headHtml += '<th class="py-3 px-4 text-center">' +
+                    '<div class="flex items-center justify-center gap-1">' +
+                    '<input type="text" value="' + escapeHtml(post) + '" onchange="updatePostName(' + pIdx + ', this.value)" class="bg-indigo-950/40 text-white text-xs font-bold text-center border border-indigo-700/50 rounded px-1.5 py-0.5 focus:outline-none focus:border-amber-400 w-28">' +
+                    '<button onclick="deleteMatrixPost(' + pIdx + ')" class="text-indigo-300 hover:text-rose-400 text-xs p-1"><i class="fa-solid fa-xmark"></i></button>' +
+                    '</div></th>';
+            });
+            theadRow.innerHTML = headHtml;
+
+            let bodyHtml = '';
+            current.slots.forEach(function(s, sIdx) {
+                bodyHtml += '<tr>' +
+                    '<td class="py-3 px-4 bg-slate-100 font-semibold text-slate-700 border-r border-slate-200">' +
+                    '<div class="flex items-center gap-1">' +
+                    '<input type="time" value="' + escapeHtml(s.start) + '" onchange="updateSlotTime(' + sIdx + ', \'start\', this.value)" class="bg-white border rounded px-1 text-xs">' +
+                    ' - ' +
+                    '<input type="time" value="' + escapeHtml(s.end) + '" onchange="updateSlotTime(' + sIdx + ', \'end\', this.value)" class="bg-white border rounded px-1 text-xs">' +
+                    '<button onclick="deleteMatrixSlot(' + sIdx + ')" class="text-slate-400 hover:text-rose-600 text-xs ml-auto"><i class="fa-solid fa-trash-can"></i></button>' +
+                    '</div></td>';
+                current.posts.forEach(function(_, pIdx) {
+                    const count = current.grid[sIdx] ? (current.grid[sIdx][pIdx] || 0) : 0;
+                    bodyHtml += '<td class="py-3 px-4 text-center">' +
+                        '<input type="number" min="0" max="10" value="' + count + '" onchange="updateMatrixGrid(' + sIdx + ', ' + pIdx + ', this.value)" class="w-16 bg-white border border-slate-300 text-center rounded-lg py-1 font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none">' +
+                        '</td>';
+                });
+                bodyHtml += '</tr>';
+            });
+            tbody.innerHTML = bodyHtml;
+            updateUnavailSlotsDropdown();
+        }
+
+        function switchMatrixDay(day) {
+            currentMatrixDay = day;
+            const btn1 = document.getElementById('btn-matrix-day1');
+            const btn2 = document.getElementById('btn-matrix-day2');
+            if (day === 'Day 1') {
+                if (btn1) btn1.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-sm transition";
+                if (btn2) btn2.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition";
+            } else {
+                if (btn2) btn2.className = "px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-sm transition";
+                if (btn1) btn1.className = "px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition";
+            }
+            renderMatrixUI();
+        }
+
+        function updatePostName(pIdx, val) {
+            const oldName = matrixState[currentMatrixDay].posts[pIdx];
+            matrixState[currentMatrixDay].posts[pIdx] = val;
+            if (lastScheduleResults.length > 0) {
+                lastScheduleResults.forEach(function(r) {
+                    if (r.day === currentMatrixDay && r.postName === oldName) {
+                        r.postName = val;
+                    }
+                });
+                window.lastScheduleResults = lastScheduleResults;
+                refreshAllScheduleViews();
+            }
+            saveDataToLocalStorage();
+        }
+
+        function updateSlotTime(sIdx, type, val) {
+            matrixState[currentMatrixDay].slots[sIdx][type] = val;
+            clearStaleSchedule('時段設定已變更');
+            saveDataToLocalStorage();
+            updateUnavailSlotsDropdown();
+        }
+
+        function updateMatrixGrid(sIdx, pIdx, val) {
+            if (!matrixState[currentMatrixDay].grid[sIdx]) matrixState[currentMatrixDay].grid[sIdx] = [];
+            const newReq = Math.max(0, parseInt(val, 10) || 0);
+            matrixState[currentMatrixDay].grid[sIdx][pIdx] = newReq;
+            if (lastScheduleResults.length > 0) {
+                const slot = matrixState[currentMatrixDay].slots[sIdx];
+                const postName = matrixState[currentMatrixDay].posts[pIdx];
+                const norm = parseTimeString(slot.start + '-' + slot.end);
+                const slotTimeStr = norm ? norm.formatted : (slot.start + '-' + slot.end);
+                lastScheduleResults.forEach(function(r) {
+                    if (r.day === currentMatrixDay && r.slotTime === slotTimeStr && r.postName === postName) {
+                        r.requiredCount = newReq;
+                    }
+                });
+                window.lastScheduleResults = lastScheduleResults;
+                refreshAllScheduleViews();
+            }
+            saveDataToLocalStorage();
+        }
+
+        function addMatrixSlot() {
+            const current = matrixState[currentMatrixDay];
+            current.slots.push({ start: '16:30', end: '17:00' });
+            current.grid.push(new Array(current.posts.length).fill(0));
+            renderMatrixUI();
+            saveDataToLocalStorage();
+        }
+
+        function addMatrixPost() {
+            const current = matrixState[currentMatrixDay];
+            current.posts.push('崗位 ' + (current.posts.length + 1));
+            current.grid.forEach(function(row) { row.push(0); });
+            renderMatrixUI();
+            saveDataToLocalStorage();
+        }
+
+        function deleteMatrixSlot(sIdx) {
+            const current = matrixState[currentMatrixDay];
+            current.slots.splice(sIdx, 1);
+            current.grid.splice(sIdx, 1);
+            clearStaleSchedule('已刪除矩陣時段');
+            renderMatrixUI();
+            saveDataToLocalStorage();
+        }
+
+        function deleteMatrixPost(pIdx) {
+            const current = matrixState[currentMatrixDay];
+            current.posts.splice(pIdx, 1);
+            current.grid.forEach(function(row) { row.splice(pIdx, 1); });
+            clearStaleSchedule('已刪除矩陣崗位');
+            renderMatrixUI();
+            saveDataToLocalStorage();
+        }
+
+        function openBatchImportModal() {
+            const modal = document.getElementById('batchImportModal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeBatchImportModal() {
+            const modal = document.getElementById('batchImportModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function copyDay1ToDay2Matrix() {
+            if (!matrixState['Day 1']) return;
+            matrixState['Day 2'] = JSON.parse(JSON.stringify(matrixState['Day 1']));
+            if (currentMatrixDay === 'Day 2') {
+                renderMatrixUI();
+            }
+            clearStaleSchedule('已複製 Day 1 矩陣至 Day 2');
+            saveDataToLocalStorage();
+            showToast('已成功將 Day 1 矩陣設定複製至 Day 2！');
+        }
+
+        function processBatchImportMatrix() {
+            const ta = document.getElementById('batchImportInput');
+            if (!ta) return;
+            const text = ta.value.trim();
+            if (!text) {
+                showToast('請貼上矩陣資料！', true);
+                return;
+            }
+
+            const lines = text.split('\n').filter(function(l) { return l.trim().length > 0; });
+            if (lines.length === 0) return;
+
+            const firstLineParts = lines[0].split(/[\t,;]+/).map(function(s) { return s.trim(); });
+            let startIndex = 0;
+            let posts = [];
+            let maxCols = 0;
+
+            for (let i = 0; i < lines.length; i++) {
+                const cols = lines[i].split(/[\t,;]+/).map(function(s) { return s.trim(); }).slice(1).length;
+                if (cols > maxCols) maxCols = cols;
+            }
+
+            if (isNaN(Number(firstLineParts[1]))) {
+                posts = firstLineParts.slice(1).filter(Boolean);
+                startIndex = 1;
+            } else {
+                posts = matrixState[currentMatrixDay].posts.slice();
+                while (posts.length < maxCols) {
+                    posts.push('崗位 ' + (posts.length + 1));
+                }
+            }
+
+            const targetPostCount = Math.max(1, posts.length, maxCols);
+            while (posts.length < targetPostCount) {
+                posts.push('崗位 ' + (posts.length + 1));
+            }
+
+            const slots = [];
+            const grid = [];
+
+            for (let i = startIndex; i < lines.length; i++) {
+                const parts = lines[i].split(/[\t,;]+/).map(function(s) { return s.trim(); });
+                if (parts.length < 2) continue;
+
+                const timePart = parts[0];
+                const norm = parseTimeString(timePart);
+                let start = '07:30';
+                let end = '08:15';
+                if (norm) {
+                    const timeSplits = norm.formatted.split('-');
+                    start = timeSplits[0];
+                    end = timeSplits[1];
+                }
+
+                slots.push({ start: start, end: end });
+                const rowCounts = parts.slice(1).map(function(v) { return Math.max(0, parseInt(v, 10) || 0); });
+                while (rowCounts.length < targetPostCount) rowCounts.push(0);
+                grid.push(rowCounts.slice(0, targetPostCount));
+            }
+
+            if (slots.length > 0) {
+                matrixState[currentMatrixDay] = {
+                    posts: posts.slice(0, targetPostCount),
+                    slots: slots,
+                    grid: grid
+                };
+                clearStaleSchedule('已匯入新矩陣資料');
+                renderMatrixUI();
+                saveDataToLocalStorage();
+                showToast('成功匯入 ' + slots.length + ' 個時段及 ' + targetPostCount + ' 個崗位需求！');
+                closeBatchImportModal();
+            } else {
+                showToast('解析失敗，請檢查輸入格式。', true);
+            }
+        }
+
+        function checkPrefectUnavailabilityConflict(prefect, day, slotStartStr, slotEndStr) {
+            if (!prefect || !prefect.unavail || prefect.unavail.length === 0) return false;
+
+            const slotNorm = parseTimeString(slotStartStr + '-' + slotEndStr);
+            if (!slotNorm) return false;
+
+            for (const record of prefect.unavail) {
+                const parts = record.split('_');
+                if (parts.length < 2) continue;
+                const recDay = parts[0];
+                const recTimeStr = parts[1];
+
+                if (recDay === day) {
+                    const recNorm = parseTimeString(recTimeStr);
+                    if (recNorm && isTimeOverlapping(slotNorm.startMins, slotNorm.endMins, recNorm.startMins, recNorm.endMins)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function evaluateAssignmentRules(prefectId, day, targetNorm, durationMins, targetPostName, scheduleList, excludeIdx, options) {
+            const slotsEnabled = !!(globalLimits.slots && globalLimits.slots.enabled);
+            const maxSlots = globalLimits.slots ? Math.max(1, parseInt(globalLimits.slots.value, 10) || 1) : Infinity;
+
+            const timeEnabled = !!(globalLimits.consecTime && globalLimits.consecTime.enabled);
+            const maxConsecMins = globalLimits.consecTime ? Math.max(1, parseInt(globalLimits.consecTime.value, 10) || 1) : Infinity;
+
+            const relaxConsecLimits = !!(options && options.relaxConsecLimits);
+            const allowAdjacentCrossPost = !!(options && options.allowAdjacentCrossPost);
+            const enforceAdjacentCrossPost = (slotsEnabled || timeEnabled) && !allowAdjacentCrossPost;
+
+            const sameDayShifts = [];
+            scheduleList.forEach(function(r, idx) {
+                if (idx === excludeIdx) return;
+                if (r.day !== day) return;
+                if (!Array.isArray(r.assigned) || !r.assigned.some(function(a) { return a.id === prefectId; })) return;
+
+                const norm = parseTimeString(r.slotTime);
+                if (!norm) return;
+                const dur = r.duration || Math.max(1, norm.endMins - norm.startMins);
+                sameDayShifts.push({
+                    start: norm.startMins,
+                    end: norm.endMins,
+                    duration: dur,
+                    postName: r.postName
+                });
+            });
+
+            if (enforceAdjacentCrossPost) {
+                for (const sh of sameDayShifts) {
+                    if (sh.postName !== targetPostName && isAdjacentOrOverlapping(targetNorm.startMins, targetNorm.endMins, sh.start, sh.end)) {
+                        return { ok: false, reason: '禁止相鄰時段跨崗位（已排 ' + sh.postName + '）' };
+                    }
+                }
+            }
+
+            if (!relaxConsecLimits && (slotsEnabled || timeEnabled)) {
+                const events = [];
+                sameDayShifts.forEach(function(sh) {
+                    events.push({ start: sh.start, end: sh.end, duration: sh.duration });
+                });
+                events.push({ start: targetNorm.startMins, end: targetNorm.endMins, duration: durationMins });
+
+                events.sort(function(a, b) { return a.start - b.start || a.end - b.end; });
+
+                const blocks = [];
+                for (const ev of events) {
+                    if (blocks.length === 0) {
+                        blocks.push({ start: ev.start, end: ev.end, slotCount: 1, totalMins: ev.duration });
+                        continue;
+                    }
+                    const last = blocks[blocks.length - 1];
+                    if (ev.start <= last.end) {
+                        if (ev.end > last.end) last.end = ev.end;
+                        last.slotCount += 1;
+                        last.totalMins += ev.duration;
+                    } else {
+                        blocks.push({ start: ev.start, end: ev.end, slotCount: 1, totalMins: ev.duration });
+                    }
+                }
+
+                for (const b of blocks) {
+                    if (slotsEnabled && b.slotCount > maxSlots) {
+                        return { ok: false, reason: '連續當值達 ' + b.slotCount + ' 個時段（上限 ' + maxSlots + ' 個）' };
+                    }
+                    if (timeEnabled && b.totalMins > maxConsecMins) {
+                        return { ok: false, reason: '連續當值達 ' + b.totalMins + ' 分鐘（上限 ' + maxConsecMins + ' 分鐘）' };
+                    }
+                }
+            }
+
+            return { ok: true, reason: '' };
+        }
+
+        function pickCandidateByFairness(candidates, slotIndex, requiredCount, assignedSoFar, prefectMinutes, prefectShiftCounts, relaxCounts) {
+            const list = candidates.slice();
+            list.sort(function(a, b) {
+                const diffMins = (prefectMinutes[a.id] || 0) - (prefectMinutes[b.id] || 0);
+                if (diffMins !== 0) return diffMins;
+
+                const diffRelax = (relaxCounts[a.id] || 0) - (relaxCounts[b.id] || 0);
+                if (diffRelax !== 0) return diffRelax;
+
+                const diffShifts = (prefectShiftCounts[a.id] || 0) - (prefectShiftCounts[b.id] || 0);
+                if (diffShifts !== 0) return diffShifts;
+
+                const idxA = prefects.findIndex(function(p) { return p.id === a.id; });
+                const idxB = prefects.findIndex(function(p) { return p.id === b.id; });
+                const len = Math.max(1, prefects.length);
+                const rotA = (idxA - slotIndex + len) % len;
+                const rotB = (idxB - slotIndex + len) % len;
+                return rotA - rotB;
+            });
+
+            if (globalLimits.seniorJunior && globalLimits.seniorJunior.enabled && requiredCount >= 2) {
+                const hasSenior = assignedSoFar.some(function(p) { return p.grade === 'F.5' || p.grade === 'F.4'; });
+                const hasJunior = assignedSoFar.some(function(p) { return p.grade === 'F.2' || p.grade === 'F.3'; });
+
+                if (assignedSoFar.length === 0) {
+                    const senior = list.find(function(c) { return c.grade === 'F.5' || c.grade === 'F.4'; });
+                    if (senior) return senior;
+                } else if (hasSenior && !hasJunior) {
+                    const junior = list.find(function(c) { return c.grade === 'F.2' || c.grade === 'F.3'; });
+                    if (junior) return junior;
+                } else if (!hasSenior && hasJunior) {
+                    const senior = list.find(function(c) { return c.grade === 'F.5' || c.grade === 'F.4'; });
+                    if (senior) return senior;
+                }
+            }
+
+            return list[0];
+        }
+
+        function runAutoSchedule() {
+            if (prefects.length === 0) {
+                showToast('請先新增 Prefect 人員名單！', true);
+                return;
+            }
+
+            const results = [];
+            const prefectMinutes = {};
+            const prefectShiftCounts = {};
+            const relaxCounts = {};
+
+            prefects.forEach(function(p) {
+                prefectMinutes[p.id] = 0;
+                prefectShiftCounts[p.id] = 0;
+                relaxCounts[p.id] = 0;
+            });
+
+            const daysToSchedule = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+            let relaxedAssignmentsCount = 0;
+            let shortStaffedSlots = 0;
+
+            daysToSchedule.forEach(function(day) {
+                const dayData = matrixState[day];
+                if (!dayData) return;
+
+                const indexedSlots = dayData.slots.map(function(slot, sIdx) {
+                    const norm = parseTimeString(slot.start + '-' + slot.end);
+                    return {
+                        slot: slot,
+                        sIdx: sIdx,
+                        norm: norm,
+                        sortKey: norm ? norm.startMins : 99999
+                    };
+                }).sort(function(a, b) { return a.sortKey - b.sortKey; });
+
+                indexedSlots.forEach(function(entry, orderedIdx) {
+                    const slot = entry.slot;
+                    const sIdx = entry.sIdx;
+                    const slotNorm = entry.norm;
+                    if (!slotNorm) return;
+                    const slotTimeStr = slotNorm.formatted;
+                    const durationMins = calculateSlotMinutes(slot.start, slot.end);
+
+                    dayData.posts.forEach(function(postName, pIdx) {
+                        const requiredCount = dayData.grid[sIdx] ? (dayData.grid[sIdx][pIdx] || 0) : 0;
+                        if (requiredCount === 0) return;
+
+                        const assigned = [];
+
+                        const hardEligible = prefects.filter(function(p) {
+                            if (assigned.some(function(a) { return a.id === p.id; })) return false;
+                            if (checkPrefectUnavailabilityConflict(p, day, slot.start, slot.end)) return false;
+                            const hasOverlapConflict = results.some(function(res) {
+                                if (res.day !== day) return false;
+                                const resNorm = parseTimeString(res.slotTime);
+                                if (!resNorm) return false;
+                                if (isTimeOverlapping(slotNorm.startMins, slotNorm.endMins, resNorm.startMins, resNorm.endMins)) {
+                                    return res.assigned.some(function(a) { return a.id === p.id; });
+                                }
+                                return false;
+                            });
+                            return !hasOverlapConflict;
+                        });
+
+                        for (let k = 0; k < requiredCount; k++) {
+                            const remainingHard = hardEligible.filter(function(p) {
+                                return !assigned.some(function(a) { return a.id === p.id; });
+                            });
+                            if (remainingHard.length === 0) {
+                                shortStaffedSlots++;
+                                break;
+                            }
+
+                            let candidates = remainingHard.filter(function(p) {
+                                return evaluateAssignmentRules(p.id, day, slotNorm, durationMins, postName, results, -1, {
+                                    relaxConsecLimits: false,
+                                    allowAdjacentCrossPost: false
+                                }).ok;
+                            });
+
+                            let usedRelaxation = false;
+
+                            if (candidates.length === 0) {
+                                candidates = remainingHard.filter(function(p) {
+                                    return evaluateAssignmentRules(p.id, day, slotNorm, durationMins, postName, results, -1, {
+                                        relaxConsecLimits: true,
+                                        allowAdjacentCrossPost: false
+                                    }).ok;
+                                });
+                                if (candidates.length > 0) usedRelaxation = true;
+                            }
+
+                            if (candidates.length === 0) {
+                                candidates = remainingHard.filter(function(p) {
+                                    return evaluateAssignmentRules(p.id, day, slotNorm, durationMins, postName, results, -1, {
+                                        relaxConsecLimits: true,
+                                        allowAdjacentCrossPost: true
+                                    }).ok;
+                                });
+                                if (candidates.length > 0) usedRelaxation = true;
+                            }
+
+                            if (candidates.length === 0) {
+                                shortStaffedSlots++;
+                                break;
+                            }
+
+                            const chosen = pickCandidateByFairness(
+                                candidates,
+                                orderedIdx + k,
+                                requiredCount,
+                                assigned,
+                                prefectMinutes,
+                                prefectShiftCounts,
+                                relaxCounts
+                            );
+
+                            assigned.push(chosen);
+                            prefectMinutes[chosen.id] += durationMins;
+                            prefectShiftCounts[chosen.id] += 1;
+                            if (usedRelaxation) {
+                                relaxCounts[chosen.id] = (relaxCounts[chosen.id] || 0) + 1;
+                                relaxedAssignmentsCount++;
+                            }
+                        }
+
+                        results.push({
+                            day: day,
+                            slotTime: slotTimeStr,
+                            slotStart: slot.start,
+                            slotEnd: slot.end,
+                            duration: durationMins,
+                            postName: postName,
+                            requiredCount: requiredCount,
+                            assigned: assigned
+                        });
+                    });
+                });
+            });
+
+            lastScheduleResults = results;
+            window.lastScheduleResults = results;
+            lastPrefectMinutes = prefectMinutes;
+            relaxationUsageCounts = relaxCounts;
+            saveDataToLocalStorage();
+
+            renderXYPreviewTable();
+            renderScheduleTable(results);
+            renderFairnessDashboard(prefectMinutes, prefectShiftCounts, results.length);
+
+            let statusMsg = '自動排班完成！';
+            if (relaxedAssignmentsCount > 0) statusMsg += '已放寬限制補位 ' + relaxedAssignmentsCount + ' 人次（已平均影響）；';
+            if (shortStaffedSlots > 0) statusMsg += '有 ' + shortStaffedSlots + ' 個缺額因硬限制無法雙崗位重疊而留空。';
+            showToast(statusMsg, shortStaffedSlots > 0);
+        }
+
+        // ================= XY 軸更表即時預覽模組 =================
+        function switchXYPreviewDay(day) {
+            currentXYPreviewDay = day;
+            const btn1 = document.getElementById('btn-xy-day1');
+            const btn2 = document.getElementById('btn-xy-day2');
+            if (day === 'Day 1') {
+                if (btn1) btn1.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-indigo-700 shadow-sm transition";
+                if (btn2) btn2.className = "px-2.5 py-1 text-xs font-bold rounded-md text-slate-600 hover:text-slate-900 transition";
+            } else {
+                if (btn2) btn2.className = "px-2.5 py-1 text-xs font-bold rounded-md bg-white text-indigo-700 shadow-sm transition";
+                if (btn1) btn1.className = "px-2.5 py-1 text-xs font-bold rounded-md text-slate-600 hover:text-slate-900 transition";
+            }
+            renderXYPreviewTable();
+        }
+
+        function renderXYPreviewTable() {
+            const container = document.getElementById('xy-preview-container');
+            if (!container) return;
+
+            const validDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+            if (!validDays.includes(currentXYPreviewDay)) currentXYPreviewDay = 'Day 1';
+
+            const dayResults = (lastScheduleResults || []).filter(function(r) {
+                return r.day === currentXYPreviewDay;
+            });
+
+            if (dayResults.length === 0) {
+                container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400 italic">尚未生成 ' + escapeHtml(currentXYPreviewDay) + ' 排班表，請點擊上方「執行智能自動排班」...</div>';
+                return;
+            }
+
+            const timesSet = new Set();
+            const postsSet = new Set();
+            dayResults.forEach(function(r) {
+                timesSet.add(r.slotTime);
+                postsSet.add(r.postName);
+            });
+
+            const timeSlots = Array.from(timesSet).filter(Boolean).sort(function(a, b) {
+                const na = parseTimeString(a);
+                const nb = parseTimeString(b);
+                if (na && nb) return na.startMins - na.startMins || na.endMins - na.endMins;
+                return a.localeCompare(b);
+            });
+            const posts = Array.from(postsSet).filter(Boolean);
+
+            let html = '<table class="w-full text-xs text-center border-collapse min-w-max">';
+            html += '<thead class="bg-indigo-900 text-white sticky top-0 z-20 font-bold"><tr>';
+            html += '<th class="py-3 px-3 border border-indigo-800 bg-indigo-950 sticky left-0 z-30 min-w-[110px]">時段 \\ 崗位</th>';
+            posts.forEach(function(post) {
+                html += '<th class="py-3 px-3 border border-indigo-800 min-w-[130px] whitespace-nowrap">' + escapeHtml(post) + '</th>';
+            });
+            html += '</tr></thead><tbody class="divide-y divide-slate-200 bg-white">';
+
+            timeSlots.forEach(function(time) {
+                html += '<tr>';
+                html += '<td class="py-3 px-3 font-bold text-slate-700 bg-slate-100 border border-slate-200 whitespace-nowrap sticky left-0 z-10">' + escapeHtml(time) + '</td>';
+                posts.forEach(function(post) {
+                    const resIdx = lastScheduleResults.findIndex(function(r) {
+                        return r.day === currentXYPreviewDay && r.slotTime === time && r.postName === post;
+                    });
+                    if (resIdx === -1) {
+                        html += '<td class="py-3 px-3 border border-slate-200 bg-slate-50/50 text-slate-300 min-w-[130px]">-</td>';
+                        return;
+                    }
+                    const item = lastScheduleResults[resIdx];
+                    const req = item.requiredCount || 0;
+                    const assigned = item.assigned || [];
+                    const isShort = assigned.length < req;
+                    const cellBg = isShort ? 'bg-rose-50/70 ring-1 ring-inset ring-rose-300' : 'hover:bg-indigo-50/40';
+
+                    let badges = '<div class="flex flex-col items-center gap-1">';
+                    assigned.forEach(function(p) {
+                        badges += '<span class="whitespace-nowrap bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-md px-2 py-1 text-xs font-semibold">' +
+                            escapeHtml(p.className) + ' ' + escapeHtml(p.name) + '</span>';
+                    });
+                    if (isShort) {
+                        badges += '<span class="whitespace-nowrap bg-rose-100 text-rose-700 rounded-md px-2 py-0.5 text-[11px] font-bold">缺 ' + (req - assigned.length) + ' 人</span>';
+                    }
+                    if (assigned.length === 0 && !isShort) {
+                        badges += '<span class="text-slate-400 text-xs">無需求</span>';
+                    }
+                    badges += '</div>';
+
+                    html += '<td onclick="openTweakModal(' + resIdx + ')" class="py-3 px-3 border border-slate-200 cursor-pointer transition align-middle min-w-[130px] ' + cellBg + '" title="點擊微調此格人員">' + badges + '</td>';
+                });
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function toggleXYExpand() {
+            const xyCard = document.getElementById('xy-preview-container').closest('.bg-white');
+            const chatCard = document.getElementById('chat-messages').closest('.bg-white');
+            const btn = document.getElementById('btn-xy-expand');
+            if (!xyCard || !chatCard || !btn) return;
+            if (xyCard.classList.contains('lg:col-span-8')) {
+                xyCard.classList.remove('lg:col-span-8');
+                xyCard.classList.add('lg:col-span-12');
+                chatCard.classList.remove('lg:col-span-4');
+                chatCard.classList.add('lg:col-span-12');
+                chatCard.style.height = '380px';
+                btn.innerHTML = '<i class="fa-solid fa-down-left-and-up-right-to-center"></i> 恢復並排';
+            } else {
+                xyCard.classList.remove('lg:col-span-12');
+                xyCard.classList.add('lg:col-span-8');
+                chatCard.classList.remove('lg:col-span-12');
+                chatCard.classList.add('lg:col-span-4');
+                chatCard.style.height = '';
+                btn.innerHTML = '<i class="fa-solid fa-up-right-and-down-left-from-center"></i> 放大檢視';
+            }
+        }
+
+        function toggleDetailedList() {
+            const wrapper = document.getElementById('detailed-schedule-wrapper');
+            const btn = document.getElementById('btn-toggle-detail-list');
+            if (!wrapper || !btn) return;
+            if (wrapper.classList.contains('hidden')) {
+                wrapper.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-chevron-up"></i> 收合明細清單';
+            } else {
+                wrapper.classList.add('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-chevron-down"></i> 展開明細清單';
+            }
+        }
+
+        // ================= Chatbox 修復助手模組（本地規則 + OpenRouter 免費 API + 警告強制確認） =================
+        function toggleChatSettings() {
+            const panel = document.getElementById('chat-api-settings');
+            if (panel) panel.classList.toggle('hidden');
+        }
+
+        function saveChatApiKey() {
+            const input = document.getElementById('input-openrouter-api-key');
+            if (!input) return;
+            const customKey = input.value.trim();
+            if (customKey) {
+                openRouterApiKey = customKey;
+                localStorage.setItem('prefect_openrouter_api_key', customKey);
+                showToast('已儲存 OpenRouter API Key！');
+            } else {
+                openRouterApiKey = DEFAULT_OPENROUTER_API_KEY;
+                localStorage.removeItem('prefect_openrouter_api_key');
+                showToast('已清除 API Key，目前使用本地智能指令引擎！');
+            }
+            updateChatModeBadge();
+            toggleChatSettings();
+        }
+
+        function updateChatModeBadge() {
+            const badge = document.getElementById('chat-mode-badge');
+            if (!badge) return;
+            if (openRouterApiKey) {
+                badge.innerText = '模式：OpenRouter AI + 本地雙引擎';
+                badge.className = 'text-[10px] text-amber-300 font-semibold';
+            } else {
+                badge.innerText = '模式：本地智能指令引擎';
+                badge.className = 'text-[10px] text-indigo-200';
+            }
+        }
+
+        function fillChatPrompt(text) {
+            const input = document.getElementById('chat-input');
+            if (input) {
+                input.value = text;
+                input.focus();
+            }
+        }
+
+        function appendChatMessage(sender, htmlContent, actionButtonObj) {
+            const container = document.getElementById('chat-messages');
+            if (!container) return;
+
+            const wrapper = document.createElement('div');
+            if (sender === 'user') {
+                wrapper.className = 'flex items-start justify-end gap-2';
+                wrapper.innerHTML = '<div class="bg-indigo-600 text-white rounded-2xl rounded-tr-none px-3.5 py-2.5 max-w-[85%] shadow-sm">' + escapeHtml(htmlContent) + '</div>';
+            } else {
+                wrapper.className = 'flex items-start gap-2';
+                let btnHtml = '';
+                if (actionButtonObj) {
+                    const actionId = 'force_act_' + Date.now() + Math.random().toString(36).substr(2, 4);
+                    window[actionId] = actionButtonObj.callback;
+                    btnHtml = '<div class="mt-2 pt-2 border-t border-amber-200 flex items-center gap-2">' +
+                        '<button onclick="executeForceChatAction(\'' + actionId + '\', this)" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1 rounded-lg text-[11px] shadow-sm transition flex items-center gap-1">' +
+                        '<i class="fa-solid fa-bolt"></i> ' + escapeHtml(actionButtonObj.label || '強制執行') +
+                        '</button></div>';
+                }
+                wrapper.innerHTML = '<div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5 font-bold"><i class="fa-solid fa-robot text-[10px]"></i></div>' +
+                    '<div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 text-slate-700 max-w-[88%] shadow-sm leading-relaxed">' + htmlContent + btnHtml + '</div>';
+            }
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function executeForceChatAction(actionId, btnEl) {
+            if (typeof window[actionId] === 'function') {
+                window[actionId]();
+                delete window[actionId];
+                if (btnEl) {
+                    btnEl.disabled = true;
+                    btnEl.innerText = '已強制執行';
+                    btnEl.className = 'bg-slate-400 text-white font-bold px-3 py-1 rounded-lg text-[11px] cursor-not-allowed';
+                }
+            }
+        }
+
+        async function handleChatSubmit() {
+            const input = document.getElementById('chat-input');
+            if (!input) return;
+            const userText = input.value.trim();
+            if (!userText) return;
+
+            input.value = '';
+            appendChatMessage('user', userText);
+
+            if (!lastScheduleResults || lastScheduleResults.length === 0) {
+                appendChatMessage('bot', '<span class="text-rose-600 font-bold">目前尚未生成任何更表！</span>請先點擊上方的「執行智能自動排班」。');
+                return;
+            }
+
+            // 1. 先嘗試本地規則引擎解析
+            const localHandled = tryHandleLocalChatCommand(userText);
+            if (localHandled) return;
+
+            // 2. 若本地引擎無法精確匹配且有設定 OpenRouter API Key，呼叫 OpenRouter 進行結構化指令轉換
+            if (openRouterApiKey) {
+                appendChatMessage('bot', '<span class="text-indigo-600"><i class="fa-solid fa-spinner fa-spin mr-1"></i>正在透過 OpenRouter AI 分析你的更表修改要求...</span>');
+                await handleOpenRouterChatRepair(userText);
+                return;
+            }
+
+            // 3. 提示支援句式或建議填入 OpenRouter API Key
+            appendChatMessage('bot',
+                '抱歉，本地指令引擎未能完全理解這句話。<br>' +
+                '<span class="text-slate-500 text-[11px]">請嘗試以下明確句式，或點擊右上角「API 設定」填入免費的 OpenRouter API Key (<code>sk-or-v1-...</code>) 以支援自由口語修改：</span><br>' +
+                '• <code>把 Day 1 07:30 正門崗位的陳一心換成李小明</code><br>' +
+                '• <code>Day 1 12:30 禮堂崗位移除張美儀</code><br>' +
+                '• <code>Day 1 15:30 圖書館崗位加入黃詩涵</code><br>' +
+                '• <code>檢查更表問題</code> / <code>平衡工時</code>'
+            );
+        }
+
+        function findPrefectByNameOrClass(text) {
+            const matched = [];
+            prefects.forEach(function(p) {
+                if (text.includes(p.name) || text.includes(p.className + ' ' + p.name) || text.includes(p.className + p.name)) {
+                    matched.push(p);
+                }
+            });
+            return matched;
+        }
+
+        function findTargetSlotItem(text) {
+            let targetDay = 'Day 1';
+            if (/day\s*2|第二天|次日/i.test(text) && rosterModeDays === 2) {
+                targetDay = 'Day 2';
+            }
+
+            const dayItems = lastScheduleResults.filter(function(r) { return r.day === targetDay; });
+            if (dayItems.length === 0) return null;
+
+            const timeMatch = text.match(/(\d{1,2}:\d{2})/);
+            let timeFiltered = dayItems;
+            if (timeMatch) {
+                const tStr = timeMatch[1].padStart(5, '0');
+                const byTime = dayItems.filter(function(r) { return r.slotTime.includes(tStr); });
+                if (byTime.length > 0) timeFiltered = byTime;
+            }
+
+            let postMatched = timeFiltered.find(function(r) {
+                const shortPost = r.postName.replace(/崗位$/, '');
+                return text.includes(r.postName) || (shortPost.length >= 2 && text.includes(shortPost));
+            });
+
+            if (!postMatched && timeMatch && timeFiltered.length === 1) {
+                postMatched = timeFiltered[0];
+            }
+
+            return postMatched || null;
+        }
+
+        function tryHandleLocalChatCommand(text) {
+            if (/檢查|診斷|問題|缺人|衝突|統計/.test(text) && !/換|改|替|移|刪|加|放|排/.test(text)) {
+                const validDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+                const activeResults = lastScheduleResults.filter(function(r) { return validDays.includes(r.day); });
+                const shortages = activeResults.filter(function(r) { return (r.assigned || []).length < (r.requiredCount || 0); });
+
+                const mins = {};
+                prefects.forEach(function(p) { mins[p.id] = 0; });
+                activeResults.forEach(function(r) {
+                    (r.assigned || []).forEach(function(p) { if (mins[p.id] !== undefined) mins[p.id] += r.duration; });
+                });
+                const vals = Object.values(mins);
+                const maxM = vals.length ? Math.max.apply(null, vals) : 0;
+                const minM = vals.length ? Math.min.apply(null, vals) : 0;
+
+                let report = '<strong>📊 更表健康度診斷報告：</strong><br>';
+                if (shortages.length === 0) {
+                    report += '✅ 所有崗位時段均已排滿所需人數。<br>';
+                } else {
+                    report += '⚠️ 共有 <strong>' + shortages.length + '</strong> 個崗位時段人力不足：<br>';
+                    shortages.forEach(function(s) {
+                        report += '• ' + escapeHtml(s.day) + ' ' + escapeHtml(s.slotTime) + ' <strong>' + escapeHtml(s.postName) + '</strong>（缺 ' + (s.requiredCount - s.assigned.length) + ' 人）<br>';
+                    });
+                }
+                report += '⏱️ 工時分佈：最高 <strong>' + maxM + ' 分鐘</strong>，最低 <strong>' + minM + ' 分鐘</strong>（差距 ' + (maxM - minM) + ' 分鐘）。';
+                appendChatMessage('bot', report);
+                return true;
+            }
+
+            if (/平衡|均勻|平均工時|重新分配/.test(text)) {
+                rebalanceScheduleHours();
+                return true;
+            }
+
+            const mentionedPrefects = findPrefectByNameOrClass(text);
+            const targetItem = findTargetSlotItem(text);
+
+            if (/換|替|改為|改成|頂替/.test(text) && mentionedPrefects.length >= 2) {
+                if (!targetItem) {
+                    appendChatMessage('bot', '請在指令中註明具體的<strong>時段</strong>與<strong>崗位</strong>（例如：<code>Day 1 07:30 正門崗位</code>），以便精確替換。');
+                    return true;
+                }
+                const fromP = mentionedPrefects[0];
+                const toP = mentionedPrefects[1];
+                executeChatSwap(targetItem, fromP, toP, false);
+                return true;
+            }
+
+            if (/移|刪|減|取消|走/.test(text) && mentionedPrefects.length >= 1) {
+                if (!targetItem) {
+                    appendChatMessage('bot', '請指定要從哪個<strong>時段與崗位</strong>移除「' + escapeHtml(mentionedPrefects[0].name) + '」。');
+                    return true;
+                }
+                const targetP = mentionedPrefects[0];
+                const exists = targetItem.assigned.some(function(a) { return a.id === targetP.id; });
+                if (!exists) {
+                    appendChatMessage('bot', '「' + escapeHtml(targetP.name) + '」原本並不在 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong> 的名單中。');
+                    return true;
+                }
+                targetItem.assigned = targetItem.assigned.filter(function(a) { return a.id !== targetP.id; });
+                window.lastScheduleResults = lastScheduleResults;
+                saveDataToLocalStorage();
+                refreshAllScheduleViews();
+                appendChatMessage('bot', '✅ 已從 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong> 移除 <strong>' + escapeHtml(targetP.className + ' ' + targetP.name) + '</strong>。');
+                return true;
+            }
+
+            if (/加|增|放|排|派|補/.test(text) && mentionedPrefects.length >= 1) {
+                if (!targetItem) {
+                    appendChatMessage('bot', '請指定要將「' + escapeHtml(mentionedPrefects[0].name) + '」加入哪個<strong>時段與崗位</strong>。');
+                    return true;
+                }
+                executeChatAdd(targetItem, mentionedPrefects[0], false);
+                return true;
+            }
+
+            return false;
+        }
+
+        function executeChatSwap(targetItem, fromP, toP, force) {
+            const resIdx = lastScheduleResults.indexOf(targetItem);
+            const hasFrom = targetItem.assigned.some(function(a) { return a.id === fromP.id; });
+            if (!hasFrom) {
+                appendChatMessage('bot', '無法替換：<strong>' + escapeHtml(fromP.name) + '</strong> 目前並未排在 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong>。');
+                return;
+            }
+            if (targetItem.assigned.some(function(a) { return a.id === toP.id; })) {
+                appendChatMessage('bot', '<strong>' + escapeHtml(toP.name) + '</strong> 已經在該崗位名單中了。');
+                return;
+            }
+
+            if (!force) {
+                const simulatedList = JSON.parse(JSON.stringify(lastScheduleResults));
+                simulatedList[resIdx].assigned = simulatedList[resIdx].assigned.filter(function(a) { return a.id !== fromP.id; });
+                const elig = checkTweakEligibility(toP, resIdx, simulatedList);
+                if (!elig.ok) {
+                    appendChatMessage('bot',
+                        '<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>規則衝突警告：</span><br>' +
+                        '若將 <strong>' + escapeHtml(fromP.name) + '</strong> 換成 <strong>' + escapeHtml(toP.name) + '</strong>，會觸發限制：<span class="text-rose-600 font-bold">' + escapeHtml(elig.reason) + '</span>。<br>' +
+                        '是否仍要破例執行此調動？',
+                        {
+                            label: '強制執行替換',
+                            callback: function() { executeChatSwap(targetItem, fromP, toP, true); }
+                        }
+                    );
+                    return;
+                }
+            }
+
+            targetItem.assigned = targetItem.assigned.map(function(a) {
+                return a.id === fromP.id ? toP : a;
+            });
+            window.lastScheduleResults = lastScheduleResults;
+            saveDataToLocalStorage();
+            refreshAllScheduleViews();
+            appendChatMessage('bot', (force ? '⚡ <strong>已強制執行</strong>' : '✅ <strong>已成功調動</strong>') + '：將 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong> 的 ' + escapeHtml(fromP.name) + ' 替換為 <strong>' + escapeHtml(toP.className + ' ' + toP.name) + '</strong>。');
+        }
+
+        function executeChatAdd(targetItem, toP, force) {
+            const resIdx = lastScheduleResults.indexOf(targetItem);
+            if (targetItem.assigned.some(function(a) { return a.id === toP.id; })) {
+                appendChatMessage('bot', '<strong>' + escapeHtml(toP.name) + '</strong> 已經在該崗位名單中了。');
+                return;
+            }
+
+            if (!force) {
+                const elig = checkTweakEligibility(toP, resIdx, lastScheduleResults);
+                const overCap = targetItem.assigned.length >= (targetItem.requiredCount || 0);
+                if (!elig.ok || overCap) {
+                    const reasons = [];
+                    if (!elig.ok) reasons.push(elig.reason);
+                    if (overCap) reasons.push('該崗位需求人數已滿（' + targetItem.assigned.length + '/' + targetItem.requiredCount + ' 人）');
+                    appendChatMessage('bot',
+                        '<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>規則衝突警告：</span><br>' +
+                        '指派 <strong>' + escapeHtml(toP.name) + '</strong> 至 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong> 觸發限制：<span class="text-rose-600 font-bold">' + escapeHtml(reasons.join('；')) + '</span>。<br>' +
+                        '是否仍要破例加入？',
+                        {
+                            label: '強制執行加入',
+                            callback: function() { executeChatAdd(targetItem, toP, true); }
+                        }
+                    );
+                    return;
+                }
+            }
+
+            targetItem.assigned.push(toP);
+            window.lastScheduleResults = lastScheduleResults;
+            saveDataToLocalStorage();
+            refreshAllScheduleViews();
+            appendChatMessage('bot', (force ? '⚡ <strong>已強制加入</strong>' : '✅ <strong>已成功加入</strong>') + '：將 <strong>' + escapeHtml(toP.className + ' ' + toP.name) + '</strong> 加入 <strong>' + escapeHtml(targetItem.day + ' ' + targetItem.slotTime + ' ' + targetItem.postName) + '</strong>。');
+        }
+
+        function rebalanceScheduleHours() {
+            const validDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+            let swapCount = 0;
+
+            for (let iter = 0; iter < 15; iter++) {
+                const mins = {};
+                prefects.forEach(function(p) { mins[p.id] = 0; });
+                lastScheduleResults.forEach(function(r) {
+                    if (!validDays.includes(r.day)) return;
+                    (r.assigned || []).forEach(function(p) {
+                        if (mins[p.id] !== undefined) mins[p.id] += r.duration;
+                    });
+                });
+
+                const sortedByMins = prefects.slice().sort(function(a, b) { return mins[b.id] - mins[a.id]; });
+                if (sortedByMins.length < 2) break;
+                const highestP = sortedByMins[0];
+                const lowestP = sortedByMins[sortedByMins.length - 1];
+
+                if (mins[highestP.id] - mins[lowestP.id] <= 20) break;
+
+                let swappedThisRound = false;
+                for (let i = 0; i < lastScheduleResults.length; i++) {
+                    const r = lastScheduleResults[i];
+                    if (!validDays.includes(r.day)) continue;
+                    if (!r.assigned.some(function(a) { return a.id === highestP.id; })) continue;
+                    if (r.assigned.some(function(a) { return a.id === lowestP.id; })) continue;
+
+                    const simList = JSON.parse(JSON.stringify(lastScheduleResults));
+                    simList[i].assigned = simList[i].assigned.filter(function(a) { return a.id !== highestP.id; });
+                    const elig = checkTweakEligibility(lowestP, i, simList);
+                    if (elig.ok) {
+                        r.assigned = r.assigned.map(function(a) { return a.id === highestP.id ? lowestP : a; });
+                        swapCount++;
+                        swappedThisRound = true;
+                        break;
+                    }
+                }
+                if (!swappedThisRound) break;
+            }
+
+            if (swapCount > 0) {
+                window.lastScheduleResults = lastScheduleResults;
+                saveDataToLocalStorage();
+                refreshAllScheduleViews();
+                appendChatMessage('bot', '⚖️ <strong>工時自動平衡完成！</strong>共進行了 <strong>' + swapCount + ' 次</strong>無衝突人員對調，進一步縮小了成員間的總分鐘數差異。');
+            } else {
+                appendChatMessage('bot', '⚖️ 目前更表在嚴格遵守不可當值與連續上限的前提下，已達到最佳工時平衡狀態（無可再對調的時段）。');
+            }
+        }
+
+        async function handleOpenRouterChatRepair(userPrompt) {
+            try {
+                const systemContext = {
+                    prefects: prefects.map(function(p) {
+                        return { id: p.id, className: p.className, name: p.name, grade: p.grade, unavail: p.unavail };
+                    }),
+                    schedule: lastScheduleResults.map(function(r, idx) {
+                        return {
+                            idx: idx,
+                            day: r.day,
+                            slotTime: r.slotTime,
+                            postName: r.postName,
+                            requiredCount: r.requiredCount,
+                            assignedIds: r.assigned.map(function(a) { return a.id; })
+                        };
+                    })
+                };
+
+                const systemInstruction = '你是學校 Prefect 排班系統的更表修復助手。請根據使用者的繁體中文/廣東話要求，分析目前排班資料並只輸出純 JSON 物件（不要包含任何 markdown 標記、解釋或額外文字）。\n' +
+                    'JSON 結構必須為：{"reply":"繁體中文回覆說明","actions":[{"idx":0,"assignedIds":["p1","p2"]}]}\n' +
+                    '規則：\n' +
+                    '1. actions 陣列只需列出有變動的時段項目 idx 與更新後的 assignedIds（必須使用 prefects 裡存在的 id）。\n' +
+                    '2. 避免把同一個人排在同日時間重疊的兩個崗位，也避免排入其 unavail 時段（除非使用者明確要求強制安排）。\n' +
+                    '3. 若使用者只是詢問問題而非修改更表，actions 設為 [] 並在 reply 中回答。';
+
+                const userMessage = '目前系統資料：\n' + JSON.stringify(systemContext) + '\n\n使用者指令：' + userPrompt;
+
+                // 動態取得目前 OpenRouter 線上有效的 :free 模型，並把 openrouter/free 放第一位
+                let candidateModels = ['openrouter/free'];
+                try {
+                    const modelsResp = await fetch('https://openrouter.ai/api/v1/models');
+                    if (modelsResp.ok) {
+                        const modelsData = await modelsResp.json();
+                        if (modelsData && Array.isArray(modelsData.data)) {
+                            const liveFreeModels = modelsData.data
+                                .filter(function(m) { return m.id && m.id.endsWith(':free'); })
+                                .slice(0, 6)
+                                .map(function(m) { return m.id; });
+                            candidateModels = candidateModels.concat(liveFreeModels);
+                        }
+                    }
+                } catch (e) {
+                    // 若無法預先讀取清單則直接嘗試 openrouter/free
+                }
+
+                let data = null;
+                let errDetails = [];
+
+                for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+                    const modelName = candidateModels[mIdx];
+                    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + openRouterApiKey,
+                            'HTTP-Referer': window.location.origin || 'https://github.io',
+                            'X-Title': 'Prefect Duty Scheduler'
+                        },
+                        body: JSON.stringify({
+                            model: modelName,
+                            temperature: 0.1,
+                            messages: [
+                                { role: 'system', content: systemInstruction },
+                                { role: 'user', content: userMessage }
+                            ]
+                        })
+                    });
+
+                    let respJson = null;
+                    try {
+                        respJson = await response.json();
+                    } catch (e) {
+                        respJson = null;
+                    }
+
+                    if (response.ok && respJson && respJson.choices && respJson.choices[0] && respJson.choices[0].message) {
+                        data = respJson;
+                        break;
+                    }
+
+                    const msg = (respJson && respJson.error && respJson.error.message)
+                        ? respJson.error.message
+                        : ('HTTP ' + response.status);
+                    errDetails.push('[' + modelName + '] ' + msg);
+
+                    if (response.status === 401) {
+                        break;
+                    }
+                }
+
+                if (!data) {
+                    throw new Error(errDetails.join(' ｜ ') || '無法連線至 OpenRouter 免費模型');
+                }
+
+                const rawText = data.choices[0].message.content;
+                if (!rawText) throw new Error('OpenRouter 回應內容為空');
+
+                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                const cleanedJson = jsonMatch ? jsonMatch[0] : rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                const parsed = JSON.parse(cleanedJson);
+
+                if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
+                    parsed.actions.forEach(function(act) {
+                        if (lastScheduleResults[act.idx] && Array.isArray(act.assignedIds)) {
+                            lastScheduleResults[act.idx].assigned = act.assignedIds
+                                .map(function(id) { return prefects.find(function(p) { return p.id === id; }); })
+                                .filter(Boolean);
+                        }
+                    });
+                    window.lastScheduleResults = lastScheduleResults;
+                    saveDataToLocalStorage();
+                    refreshAllScheduleViews();
+                }
+
+                appendChatMessage('bot', '🤖 ' + escapeHtml(parsed.reply || '已根據您的需求更新更表！'));
+            } catch (err) {
+                appendChatMessage('bot', '<span class="text-rose-600 font-bold">OpenRouter API 呼叫失敗：</span>' + escapeHtml(err.message) + '（請確認已於 OpenRouter Privacy 設定開啟免費模型權限）。');
+            }
+        }
+
+        function renderScheduleTable(results) {
+            const tbody = document.getElementById('schedule-tbody');
+            if (!tbody) return;
+
+            if (!results || results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="py-4 text-center text-slate-400 italic">尚無排班結果</td></tr>';
+                return;
+            }
+
+            let html = '';
+            const grouped = {};
+            results.forEach(function(r) {
+                const key = r.day + '__' + r.slotTime;
+                if (!grouped[key]) grouped[key] = [];
+                grouped[key].push(r);
+            });
+
+            Object.keys(grouped).forEach(function(key) {
+                const items = grouped[key];
+                const first = items[0];
+
+                html += '<tr class="bg-slate-50/80 font-semibold border-t-2 border-slate-200">' +
+                    '<td class="py-2.5 px-3 text-indigo-900">' + escapeHtml(first.day) + '</td>' +
+                    '<td class="py-2.5 px-3 text-slate-700"><i class="fa-solid fa-clock text-indigo-500 me-1"></i> ' + escapeHtml(first.slotTime) + '</td>' +
+                    '<td class="py-2.5 px-3 text-slate-500 text-[11px]" colspan="2">時段崗位配置與人手微調</td>' +
+                    '</tr>';
+
+                items.forEach(function(item) {
+                    const req = item.requiredCount || item.assigned.length;
+                    const missing = Math.max(0, req - item.assigned.length);
+                    let assignedBadges = '';
+                    if (item.assigned.length === 0) {
+                        assignedBadges = '<span class="text-rose-500 italic text-[11px]">尚無指派成員' + (missing > 0 ? '（缺 ' + missing + ' 人）' : '') + '</span>';
+                    } else {
+                        item.assigned.forEach(function(p) {
+                            assignedBadges += '<span class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-lg text-xs font-semibold mr-1.5 my-0.5">' +
+                                '<i class="fa-solid fa-user text-[10px]"></i> ' + escapeHtml(p.className || '') + ' ' + escapeHtml(p.name) +
+                                '</span>';
+                        });
+                        if (missing > 0) {
+                            assignedBadges += '<span class="inline-flex items-center bg-rose-50 text-rose-600 border border-rose-200 px-2 py-0.5 rounded-lg text-[11px] font-semibold my-0.5">缺 ' + missing + ' 人</span>';
+                        }
+                    }
+
+                    const statusBadge = missing > 0
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-700 font-bold">人力不足</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-700 font-bold">已排滿</span>';
+
+                    const resIdx = lastScheduleResults.findIndex(function(r) {
+                        return r.day === item.day && r.slotTime === item.slotTime && r.postName === item.postName;
+                    });
+
+                    html += '<tr class="hover:bg-white transition">' +
+                        '<td class="py-3 px-3 text-slate-400 pl-6">└</td>' +
+                        '<td class="py-3 px-3 font-bold text-slate-800">' + escapeHtml(item.postName) + '</td>' +
+                        '<td class="py-3 px-3"><div class="flex flex-wrap items-center gap-1">' + assignedBadges + '</div></td>' +
+                        '<td class="py-3 px-3 text-center"><div class="flex items-center justify-center gap-2">' + statusBadge +
+                        '<button onclick="openTweakModal(' + resIdx + ')" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg border border-indigo-200 text-xs transition flex items-center gap-1"><i class="fa-solid fa-pen-to-square"></i> 微調指派</button>' +
+                        '</div></td></tr>';
+                });
+            });
+
+            tbody.innerHTML = html;
+        }
+
+        function renderFairnessDashboard(prefectMinutes, prefectShiftCounts, totalShifts) {
+            const tbody = document.getElementById('fairness-tbody');
+            const totalShiftsEl = document.getElementById('stat-total-shifts');
+            const avgMinutesEl = document.getElementById('stat-avg-minutes');
+            const stdDevEl = document.getElementById('stat-std-dev');
+            if (!tbody) return;
+
+            if (totalShiftsEl) totalShiftsEl.innerText = totalShifts;
+
+            let totalMins = 0;
+            const count = prefects.length;
+            prefects.forEach(function(p) { totalMins += prefectMinutes[p.id] || 0; });
+            const avgMins = count > 0 ? (totalMins / count).toFixed(1) : 0;
+
+            if (avgMinutesEl) avgMinutesEl.innerText = avgMins + ' 分鐘';
+
+            let variance = 0;
+            prefects.forEach(function(p) {
+                const diff = (prefectMinutes[p.id] || 0) - avgMins;
+                variance += diff * diff;
+            });
+            const stdDev = count > 0 ? Math.sqrt(variance / count).toFixed(1) : 0;
+            if (stdDevEl) stdDevEl.innerText = stdDev;
+
+            let html = '';
+            prefects.forEach(function(p) {
+                const mins = prefectMinutes[p.id] || 0;
+                const shifts = prefectShiftCounts[p.id] || 0;
+                const diff = (mins - avgMins).toFixed(0);
+                const diffFormatted = diff > 0 ? '+' + diff : diff;
+                const diffColor = diff > 0 ? 'text-rose-600 font-bold' : (diff < 0 ? 'text-emerald-600 font-bold' : 'text-slate-500');
+
+                html += '<tr class="hover:bg-slate-50 transition">' +
+                    '<td class="py-2.5 px-3 font-semibold text-slate-800">' + escapeHtml(p.className) + ' ' + escapeHtml(p.name) + ' (' + escapeHtml(p.studentNo) + ')</td>' +
+                    '<td class="py-2.5 px-3"><span class="px-2 py-0.5 bg-slate-100 rounded text-[11px]">' + escapeHtml(p.grade) + '</span></td>' +
+                    '<td class="py-2.5 px-3 font-semibold text-indigo-600">' + shifts + ' 次</td>' +
+                    '<td class="py-2.5 px-3 font-bold text-slate-800">' + mins + ' 分鐘</td>' +
+                    '<td class="py-2.5 px-3 ' + diffColor + '">' + diffFormatted + ' 分鐘</td>' +
+                    '</tr>';
+            });
+            tbody.innerHTML = html;
+        }
+
+        function openImportModal() {
+            document.getElementById('import-modal').classList.remove('hidden');
+        }
+        function closeImportModal() {
+            document.getElementById('import-modal').classList.add('hidden');
+        }
+
+        function openUnavailBatchModal() {
+            document.getElementById('unavail-batch-modal').classList.remove('hidden');
+        }
+        function closeUnavailBatchModal() {
+            document.getElementById('unavail-batch-modal').classList.add('hidden');
+        }
+
+        function processUnavailBatchImport() {
+            const ta = document.getElementById('unavail-batch-textarea');
+            if (!ta) return;
+            const lines = ta.value.split('\n');
+            let addedCount = 0;
+            const activeDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+
+            lines.forEach(function(line) {
+                if (!line.trim()) return;
+                const parts = line.split(/[\t,;]+/).map(function(s) { return s.trim(); }).filter(Boolean);
+                
+                let targetPrefect = null;
+                let dayStrs = [];
+                let slotRaw = '';
+
+                if (parts.length >= 4) {
+                    const cName = parts[0];
+                    const sNo = parts[1];
+                    dayStrs = [parts[2]];
+                    slotRaw = parts[3];
+                    targetPrefect = prefects.find(function(p) { return p.className.toLowerCase() === cName.toLowerCase() && String(p.studentNo) === String(sNo); });
+                } else if (parts.length === 3) {
+                    if (parts[1].toLowerCase().includes('day')) {
+                        const name = parts[0];
+                        dayStrs = [parts[1]];
+                        slotRaw = parts[2];
+                        targetPrefect = prefects.find(function(p) { return p.name === name; });
+                    } else {
+                        const cName = parts[0];
+                        const sNo = parts[1];
+                        slotRaw = parts[2];
+                        dayStrs = activeDays;
+                        targetPrefect = prefects.find(function(p) { return p.className.toLowerCase() === cName.toLowerCase() && String(p.studentNo) === String(sNo); });
+                    }
+                } else if (parts.length === 2) {
+                    const name = parts[0];
+                    slotRaw = parts[1];
+                    dayStrs = activeDays;
+                    targetPrefect = prefects.find(function(p) { return p.name === name; });
+                }
+
+                if (targetPrefect && slotRaw) {
+                    const norm = parseTimeString(slotRaw);
+                    const formattedTime = norm ? norm.formatted : slotRaw;
+
+                    if (!targetPrefect.unavail) targetPrefect.unavail = [];
+                    dayStrs.forEach(function(d) {
+                        const key = d + '_' + formattedTime;
+                        if (!targetPrefect.unavail.includes(key)) {
+                            targetPrefect.unavail.push(key);
+                            addedCount++;
+                        }
+                    });
+                }
+            });
+
+            if (addedCount > 0) {
+                saveDataToLocalStorage();
+                renderUnavailList();
+                showToast('成功新增 ' + addedCount + ' 筆不可當值紀錄！');
+            } else {
+                showToast('無效的格式或找不到對應成員。', true);
+            }
+            closeUnavailBatchModal();
+        }
+
+        function processBatchImport() {
+            const ta = document.getElementById('import-textarea');
+            if (!ta) return;
+            const lines = ta.value.split('\n');
+            let added = 0;
+            let skipped = 0;
+            lines.forEach(function(line) {
+                const parts = line.split(/[\t,;]+/).map(function(s) { return s.trim(); });
+                if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
+                    const isDup = prefects.some(function(p) {
+                        return p.className.toLowerCase() === parts[0].toLowerCase() &&
+                            String(p.studentNo) === String(parts[1]);
+                    });
+                    if (isDup) {
+                        skipped++;
+                        return;
+                    }
+                    prefects.push({
+                        id: 'p_' + Date.now() + Math.random().toString(36).substr(2, 4),
+                        className: parts[0],
+                        studentNo: parts[1],
+                        name: parts[2],
+                        grade: deriveGradeFromClass(parts[0]),
+                        unavail: []
+                    });
+                    added++;
+                }
+            });
+            if (added > 0 || skipped > 0) {
+                saveDataToLocalStorage();
+                renderPrefectTable();
+                if (prefects.length > 0 && !selectedPrefectId) selectPrefect(prefects[0].id);
+                showToast('成功匯入 ' + added + ' 名 Prefect' + (skipped > 0 ? '（略過 ' + skipped + ' 筆重複）' : '') + '！');
+            }
+            closeImportModal();
+        }
+
+        function checkTweakEligibility(prefect, resIdx, currentScheduleList) {
+            const item = currentScheduleList[resIdx];
+            if (!item || !prefect) return { ok: false, reason: '資料無效' };
+
+            const itemNorm = parseTimeString(item.slotTime);
+            if (!itemNorm) return { ok: false, reason: '時段格式無效' };
+
+            const slotStart = item.slotStart || item.slotTime.split('-')[0];
+            const slotEnd = item.slotEnd || item.slotTime.split('-')[1];
+            const duration = item.duration || Math.max(1, itemNorm.endMins - itemNorm.startMins);
+
+            if (checkPrefectUnavailabilityConflict(prefect, item.day, slotStart, slotEnd)) {
+                return { ok: false, reason: '不可當值' };
+            }
+
+            for (let rIdx = 0; rIdx < currentScheduleList.length; rIdx++) {
+                if (rIdx === resIdx) continue;
+                const r = currentScheduleList[rIdx];
+                if (r.day !== item.day) continue;
+                const rNorm = parseTimeString(r.slotTime);
+                if (rNorm && isTimeOverlapping(itemNorm.startMins, itemNorm.endMins, rNorm.startMins, rNorm.endMins)) {
+                    if (Array.isArray(r.assigned) && r.assigned.some(function(a) { return a.id === prefect.id; })) {
+                        return { ok: false, reason: '已排: ' + r.postName };
+                    }
+                }
+            }
+
+            const ruleCheck = evaluateAssignmentRules(prefect.id, item.day, itemNorm, duration, item.postName, currentScheduleList, resIdx, {
+                relaxConsecLimits: false,
+                allowAdjacentCrossPost: false
+            });
+            if (!ruleCheck.ok) {
+                return { ok: false, reason: ruleCheck.reason };
+            }
+
+            return { ok: true, reason: '' };
+        }
+
+        function updateTweakCountIndicator(resIdx) {
+            const indicator = document.getElementById('tweak-count-indicator');
+            const item = lastScheduleResults[resIdx];
+            if (!indicator || !item) return;
+            const checkedCount = document.querySelectorAll('.tweak-pref-cb:checked').length;
+            const req = item.requiredCount || 0;
+            indicator.innerText = checkedCount + ' / ' + req + ' 人';
+            if (checkedCount > req) {
+                indicator.className = 'text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800';
+            } else if (checkedCount === req) {
+                indicator.className = 'text-xs font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+            } else {
+                indicator.className = 'text-xs font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800';
+            }
+        }
+
+        function isTweakOverrideEnabled() {
+            const chk = document.getElementById('chk-tweak-override');
+            return !!(chk && chk.checked);
+        }
+
+        function toggleTweakOverrideMode() {
+            const enabled = isTweakOverrideEnabled();
+            const badge = document.getElementById('badge-tweak-override');
+            if (badge) {
+                badge.innerText = enabled ? '已破除限制' : '嚴格檢查中';
+                badge.className = enabled
+                    ? 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-600 text-white whitespace-nowrap'
+                    : 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600 whitespace-nowrap';
+            }
+            if (activeTweakIndex !== null) {
+                renderTweakCheckboxes(activeTweakIndex);
+            }
+        }
+
+        function renderTweakCheckboxes(resIdx) {
+            const item = lastScheduleResults[resIdx];
+            const container = document.getElementById('tweak-checkboxes-container');
+            if (!item || !container) return;
+
+            const prevCheckedIds = new Set();
+            const existingCbs = container.querySelectorAll('.tweak-pref-cb');
+            if (existingCbs.length > 0) {
+                existingCbs.forEach(function(cb) { if (cb.checked) prevCheckedIds.add(cb.value); });
+            } else {
+                item.assigned.forEach(function(a) { prevCheckedIds.add(a.id); });
+            }
+
+            const overrideEnabled = isTweakOverrideEnabled();
+            let html = '';
+
+            prefects.forEach(function(p) {
+                const isChecked = prevCheckedIds.has(p.id);
+                const elig = checkTweakEligibility(p, resIdx, lastScheduleResults);
+
+                let badgeHtml = '';
+                if (!elig.ok) {
+                    const badgeStyle = elig.reason === '不可當值'
+                        ? 'bg-rose-100 text-rose-800'
+                        : 'bg-amber-100 text-amber-800';
+                    const prefix = overrideEnabled ? '⚠️ 破例：' : '';
+                    badgeHtml = '<span class="ml-auto text-[10px] ' + badgeStyle + ' font-bold px-1.5 py-0.5 rounded">' + escapeHtml(prefix + elig.reason) + '</span>';
+                }
+
+                const rowBorder = (!elig.ok && overrideEnabled && isChecked)
+                    ? 'border-amber-400 bg-amber-50/60'
+                    : 'border-slate-100 hover:bg-slate-50';
+
+                html += '<label class="flex items-center space-x-2.5 p-2 rounded-lg cursor-pointer border ' + rowBorder + '">' +
+                    '<input type="checkbox" value="' + escapeHtml(p.id) + '" ' + (isChecked ? 'checked' : '') + ' onchange="validateTweakCheckbox(this, \'' + escapeHtml(p.id) + '\', ' + resIdx + ')" class="tweak-pref-cb rounded text-indigo-600 focus:ring-indigo-500">' +
+                    '<span class="text-xs font-semibold text-slate-700">' + escapeHtml(p.className || '') + ' ' + escapeHtml(p.name) + ' (' + escapeHtml(p.studentNo || '') + ')</span>' +
+                    badgeHtml +
+                    '</label>';
+            });
+
+            container.innerHTML = html;
+            updateTweakCountIndicator(resIdx);
+        }
+
+        function openTweakModal(resIdx) {
+            if (resIdx < 0 || resIdx >= lastScheduleResults.length) return;
+            activeTweakIndex = resIdx;
+            const item = lastScheduleResults[resIdx];
+
+            const overrideChk = document.getElementById('chk-tweak-override');
+            const overrideBadge = document.getElementById('badge-tweak-override');
+            if (overrideChk) overrideChk.checked = false;
+            if (overrideBadge) {
+                overrideBadge.innerText = '嚴格檢查中';
+                overrideBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600 whitespace-nowrap';
+            }
+
+            const container = document.getElementById('tweak-checkboxes-container');
+            if (container) container.innerHTML = '';
+
+            document.getElementById('tweak-slot-info').innerText = item.day + ' (' + item.slotTime + ') - ' + item.postName;
+            renderTweakCheckboxes(resIdx);
+            document.getElementById('tweak-modal').classList.remove('hidden');
+        }
+
+        function validateTweakCheckbox(cbElement, prefectId, resIdx) {
+            const item = lastScheduleResults[resIdx];
+            const p = prefects.find(function(i) { return i.id === prefectId; });
+            if (!p || !item) return;
+
+            const overrideEnabled = isTweakOverrideEnabled();
+
+            if (cbElement.checked) {
+                const elig = checkTweakEligibility(p, resIdx, lastScheduleResults);
+                if (!elig.ok) {
+                    if (!overrideEnabled) {
+                        showToast('無法指派 ' + p.name + '（' + elig.reason + '）！如需破例請勾選上方「允許人手破除規則限制」。', true);
+                        cbElement.checked = false;
+                    } else {
+                        showToast('⚡ 已破例指派 ' + p.name + '（無視：' + elig.reason + '）', false);
+                    }
+                } else {
+                    const checkedCount = document.querySelectorAll('.tweak-pref-cb:checked').length;
+                    if (checkedCount > (item.requiredCount || 0)) {
+                        showToast('提醒：目前勾選人數已超過該崗位預設需求（' + item.requiredCount + ' 人）。', false);
+                    }
+                }
+            }
+            if (overrideEnabled) {
+                renderTweakCheckboxes(resIdx);
+            } else {
+                updateTweakCountIndicator(resIdx);
+            }
+        }
+
+        function closeTweakModal() {
+            document.getElementById('tweak-modal').classList.add('hidden');
+            activeTweakIndex = null;
+        }
+
+        function saveTweakAssignment() {
+            if (activeTweakIndex === null || !lastScheduleResults[activeTweakIndex]) return;
+            const cbs = document.querySelectorAll('.tweak-pref-cb:checked');
+            const overrideEnabled = isTweakOverrideEnabled();
+            const newAssigned = [];
+            const rejectedNames = [];
+            const overriddenNames = [];
+
+            cbs.forEach(function(cb) {
+                const p = prefects.find(function(item) { return item.id === cb.value; });
+                if (!p) return;
+                const elig = checkTweakEligibility(p, activeTweakIndex, lastScheduleResults);
+                if (elig.ok) {
+                    newAssigned.push(p);
+                } else if (overrideEnabled) {
+                    newAssigned.push(p);
+                    overriddenNames.push(p.name + '(' + elig.reason + ')');
+                } else {
+                    rejectedNames.push(p.name + '(' + elig.reason + ')');
+                }
+            });
+
+            lastScheduleResults[activeTweakIndex].assigned = newAssigned;
+            window.lastScheduleResults = lastScheduleResults;
+            saveDataToLocalStorage();
+
+            refreshAllScheduleViews();
+            closeTweakModal();
+
+            if (rejectedNames.length > 0) {
+                showToast('已儲存有效指派，但略過衝突成員：' + rejectedNames.join('、'), true);
+            } else if (overriddenNames.length > 0) {
+                showToast('⚡ 已儲存微調指派（含破除限制：' + overriddenNames.join('、') + '）！');
+            } else {
+                showToast('微調指派結果已成功儲存！');
+            }
+        }
+
+        function extractDataForMatrix() {
+            let source = null;
+            if (typeof lastScheduleResults !== 'undefined' && Array.isArray(lastScheduleResults) && lastScheduleResults.length > 0) {
+                source = lastScheduleResults;
+            } else if (window.lastScheduleResults && Array.isArray(window.lastScheduleResults) && window.lastScheduleResults.length > 0) {
+                source = window.lastScheduleResults;
+            }
+            if (!source) return null;
+
+            const validDays = rosterModeDays === 1 ? ['Day 1'] : ['Day 1', 'Day 2'];
+            return source.filter(function(r) {
+                return validDays.includes(r.day || 'Day 1');
+            });
+        }
+
+        function formatPrefectNameForExport(prefectObj) {
+            if (!prefectObj) return '';
+            const className = prefectObj.className || prefectObj.class || '';
+            const name = prefectObj.name || prefectObj.prefectName || '';
+            if (className && name) {
+                return className + ' ' + name;
+            }
+            return name || className || '';
+        }
+
+        function generateMatrixExportData() {
+            const rawData = extractDataForMatrix();
+            if (!rawData || rawData.length === 0) {
+                showToast('找不到排班資料，請確認是否已成功執行自動排班。', true);
+                return null;
+            }
+
+            const daysSet = new Set();
+            const timesSet = new Set();
+            const postsSet = new Set();
+            
+            rawData.forEach(function(r) {
+                daysSet.add(r.day || 'Day 1');
+                timesSet.add(r.slotTime || '-');
+                postsSet.add(r.postName || '-');
+            });
+
+            const days = Array.from(daysSet).filter(Boolean).sort(function(a, b) {
+                const da = parseDayNumber(a);
+                const db = parseDayNumber(b);
+                if (da !== db) return da - db;
+                return a.localeCompare(b);
+            });
+
+            const timeSlots = Array.from(timesSet).filter(Boolean).sort(function(a, b) {
+                const na = parseTimeString(a);
+                const nb = parseTimeString(b);
+                if (na && nb) {
+                    if (na.startMins !== nb.startMins) return na.startMins - nb.startMins;
+                    return na.endMins - na.endMins;
+                }
+                return a.localeCompare(b);
+            });
+
+            const posts = Array.from(postsSet).filter(Boolean);
+
+            let allHtml = '';
+            let csvContent = '\uFEFF';
+
+            days.forEach(function(day) {
+                allHtml += '<h3 style="margin-top: 24px; font-size: 18px; color: #1f2937;">日期: ' + escapeHtml(day) + '</h3>';
+                allHtml += '<table style="border-collapse: collapse; width: 100%; text-align: center; margin-bottom: 30px; font-size: 14px; font-family: sans-serif; border: 1px solid #d1d5db;">';
+                
+                csvContent += '\n"' + String(day).replace(/"/g, '""') + '"\n';
+                
+                let headerRowHtml = '<tr><th style="padding: 10px; background-color: #f3f4f6; border: 1px solid #d1d5db; font-weight: 600; width: 150px;">時間段 \\ 崗位</th>';
+                let headerRowCsv = '時間段 \\ 崗位';
+                
+                posts.forEach(function(post) {
+                    headerRowHtml += '<th style="padding: 10px; background-color: #f3f4f6; border: 1px solid #d1d5db; font-weight: 600;">' + escapeHtml(post) + '</th>';
+                    headerRowCsv += ',"' + String(post).replace(/"/g, '""') + '"';
+                });
+                headerRowHtml += '</tr>';
+                headerRowCsv += '\n';
+                
+                allHtml += headerRowHtml;
+                csvContent += headerRowCsv;
+
+                timeSlots.forEach(function(time) {
+                    let rowHtml = '<tr><td style="padding: 10px; font-weight: 600; border: 1px solid #d1d5db; background-color: #f8fafc;">' + escapeHtml(time) + '</td>';
+                    let rowCsv = '"' + String(time).replace(/"/g, '""') + '"';
+
+                    posts.forEach(function(post) {
+                        const matches = rawData.filter(function(r) {
+                            return (r.day || 'Day 1') === day && 
+                                (r.slotTime || '-') === time && 
+                                (r.postName || '-') === post;
+                        });
+
+                        const namesList = [];
+                        matches.forEach(function(m) {
+                            if (Array.isArray(m.assigned) && m.assigned.length > 0) {
+                                m.assigned.forEach(function(p) {
+                                    namesList.push(formatPrefectNameForExport(p));
+                                });
+                            }
+                        });
+
+                        const namesStr = namesList.join(', ');
+                        
+                        rowHtml += '<td style="padding: 10px; border: 1px solid #d1d5db;">' + escapeHtml(namesStr) + '</td>';
+                        rowCsv += ',' + (namesStr ? '"' + namesStr.replace(/"/g, '""') + '"' : '');
+                    });
+                    rowHtml += '</tr>';
+                    rowCsv += '\n';
+                    
+                    allHtml += rowHtml;
+                    csvContent += rowCsv;
+                });
+
+                allHtml += '</table>';
+                csvContent += '\n';
+            });
+
+            return { html: allHtml, csv: csvContent };
+        }
+
+        function exportMatrixCSV() {
+            const data = generateMatrixExportData();
+            if (!data) return;
+            const blob = new Blob([data.csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "Prefect_Schedule_Matrix.csv";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('已成功匯出 CSV 檔案！');
+        }
+
+        function exportMatrixDOCX() {
+            const data = generateMatrixExportData();
+            if (!data) return;
+            
+            const header = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+                '<head><meta charset="utf-8"><title>Schedule Matrix</title>' +
+                '<style>' +
+                'body { font-family: "Microsoft JhengHei", sans-serif; }' +
+                'table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }' +
+                'th, td { border: 1px solid #000000; padding: 8px; text-align: center; }' +
+                'th { background-color: #f2f2f2; }' +
+                'h3 { margin-top: 20px; color: #333333; }' +
+                '</style></head><body><h2 style="text-align: center;">Prefect 當值更表 (分日/崗位/時間段)</h2>';
+            const footer = '</body></html>';
+            const sourceHTML = header + data.html + footer;
+            
+            const blob = new Blob(['\uFEFF', sourceHTML], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = 'Prefect_Schedule_Matrix.doc';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('已成功匯出 Word (.doc) 檔案！');
+        }
+
+        function exportMatrixPDF() {
+            const data = generateMatrixExportData();
+            if (!data) return;
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(
+                '<html><head><title>Prefect Schedule Matrix</title>' +
+                '<style>' +
+                'body { font-family: "Helvetica Neue", Helvetica, Arial, "Microsoft JhengHei", sans-serif; padding: 20px; color: #333; }' +
+                'h2 { text-align: center; margin-bottom: 20px; }' +
+                'table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; page-break-inside: avoid; }' +
+                'th, td { border: 1px solid #94a3b8; padding: 10px; text-align: center; }' +
+                'th { background-color: #f1f5f9; font-weight: bold; }' +
+                'td:first-child { font-weight: bold; background-color: #f8fafc; }' +
+                '@media print { body { padding: 0; } button { display: none; } table { page-break-inside: avoid; } }' +
+                '</style></head><body>' +
+                '<h2>Prefect 當值更表 (分日/崗位/時間段)</h2>' +
+                data.html +
+                '<div style="text-align: center; margin-top: 20px;">' +
+                '<button onclick="window.print()" style="padding: 10px 20px; font-size: 16px; cursor: pointer; background: #4f46e5; color: white; border: none; border-radius: 8px;">確認列印 / 儲存為 PDF</button>' +
+                '</div></body></html>'
+            );
+            printWindow.document.close();
+            printWindow.focus();
+        }
+
+        const bindExportButtons = setInterval(function() {
+            const btnCsv = document.getElementById('btnExportMatrixCsv');
+            const btnDocx = document.getElementById('btnExportMatrixDocx');
+            const btnPdf = document.getElementById('btnExportMatrixPdf');
+            
+            if (btnCsv || btnDocx || btnPdf) {
+                if (btnCsv) btnCsv.onclick = exportMatrixCSV;
+                if (btnDocx) btnDocx.onclick = exportMatrixDOCX;
+                if (btnPdf) btnPdf.onclick = exportMatrixPDF;
+                clearInterval(bindExportButtons);
+            }
+        }, 300);
+        setTimeout(function() { clearInterval(bindExportButtons); }, 5000);
+    </script>
+</body>
+</html>
